@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -61,6 +63,9 @@ import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.icons.TallyIcons
@@ -92,9 +97,11 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 private const val SHIZUKU_PREFS = "assistant_settings"
 private const val KEY_SHIZUKU_KEEP_ALIVE = "shizuku_keep_alive_enabled"
@@ -236,7 +243,7 @@ fun AssistantSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CardSection(title = "核心模块") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -291,7 +298,7 @@ fun AssistantSettingsScreen(
             }
 
             CardSection(title = "触发关键词管理") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -337,7 +344,7 @@ fun AssistantSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = keywordInput,
                                 label = "输入触发关键词",
                                 useLabelAsPlaceholder = true,
@@ -393,7 +400,7 @@ fun AssistantSettingsScreen(
             }
 
             CardSection(title = "Shizuku 后台保活") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -559,10 +566,10 @@ fun A11yRuleManagerScreen(
                 summary = "共 ${rules.size} 条规则，选择导出方式：",
                 onDismissRequest = { showExportDialog = false },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TallyDialogActionButton(
                         text = "复制到剪贴板（JSON 文本）",
-                        colors = primaryTextButtonColors(),
+                        role = GlassDialogButtonRole.Primary,
                         onClick = {
                             showExportDialog = false
                             val json = A11yRuleRepository.exportRuleSetJson(context)
@@ -571,7 +578,7 @@ fun A11yRuleManagerScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    TallyDialogActionButton(
                         text = "导出为本地 .json 文件",
                         onClick = {
                             showExportDialog = false
@@ -580,7 +587,7 @@ fun A11yRuleManagerScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    TallyDialogActionButton(
                         text = "取消",
                         onClick = { showExportDialog = false },
                         modifier = Modifier.fillMaxWidth(),
@@ -594,7 +601,7 @@ fun A11yRuleManagerScreen(
                 summary = "可选择合并到现有规则或完全覆盖：",
                 onDismissRequest = { showImportDialog = false },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TallyTagChip(
                             text = "合并导入",
@@ -607,9 +614,9 @@ fun A11yRuleManagerScreen(
                             onClick = { importMerge = false },
                         )
                     }
-                    TextButton(
+                    TallyDialogActionButton(
                         text = "从剪贴板粘贴 JSON",
-                        colors = primaryTextButtonColors(),
+                        role = GlassDialogButtonRole.Primary,
                         onClick = {
                             showImportDialog = false
                             val clip = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
@@ -625,7 +632,7 @@ fun A11yRuleManagerScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    TallyDialogActionButton(
                         text = "选择本地 .json 文件",
                         onClick = {
                             showImportDialog = false
@@ -633,7 +640,7 @@ fun A11yRuleManagerScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    TallyDialogActionButton(
                         text = "取消",
                         onClick = { showImportDialog = false },
                         modifier = Modifier.fillMaxWidth(),
@@ -660,7 +667,7 @@ fun A11yRuleManagerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CardSection(title = "引擎配置") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -689,7 +696,7 @@ fun A11yRuleManagerScreen(
             }
 
             CardSection(title = "规则集导入与导出") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -714,7 +721,7 @@ fun A11yRuleManagerScreen(
             }
 
             SmallTitle(text = "规则列表（${rules.count { it.enabled }}/${rules.size} 已启用）")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
@@ -891,11 +898,10 @@ private fun A11yRuleEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(innerPadding)
-                        .padding(horizontal = 12.dp),
+                        .padding(innerPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = searchState,
                         label = "搜索应用名或包名",
                         useLabelAsPlaceholder = true,
@@ -937,7 +943,7 @@ private fun A11yRuleEditorScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
 
@@ -951,8 +957,7 @@ private fun A11yRuleEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(innerPadding)
-                        .padding(horizontal = 12.dp),
+                        .padding(innerPadding),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     activeSnapshot?.nodes?.forEach { node ->
@@ -971,7 +976,7 @@ private fun A11yRuleEditorScreen(
                             nodePickerTarget = null
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
 
@@ -991,7 +996,7 @@ private fun A11yRuleEditorScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CardSection(title = "应用与触发页面") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -1003,7 +1008,7 @@ private fun A11yRuleEditorScreen(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = nameState,
                             label = "规则名称（如：京东金融支付成功）",
                             useLabelAsPlaceholder = true,
@@ -1015,7 +1020,7 @@ private fun A11yRuleEditorScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = packageState,
                                 label = "应用包名（必填）",
                                 useLabelAsPlaceholder = true,
@@ -1028,21 +1033,21 @@ private fun A11yRuleEditorScreen(
                                 onClick = { showAppPicker = true },
                             )
                         }
-                        TextField(
+                        TallyOverlayTextField(
                             state = activityState,
                             label = "页面类名包含（可选，如 PayResultActivity）",
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = mustState,
                             label = "页面必含文本（多个用逗号隔开，如：支付成功, 完成）",
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = mustNotState,
                             label = "页面排除文本（可选，防误触）",
                             useLabelAsPlaceholder = true,
@@ -1054,7 +1059,7 @@ private fun A11yRuleEditorScreen(
             }
 
             CardSection(title = "记账行为") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -1077,7 +1082,7 @@ private fun A11yRuleEditorScreen(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = fixedCategoryState,
                                 label = "固定一级分类（留空则走关键词/向量自动分类）",
                                 useLabelAsPlaceholder = true,
@@ -1088,7 +1093,7 @@ private fun A11yRuleEditorScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                TextField(
+                                TallyOverlayTextField(
                                     state = priorityState,
                                     label = "优先级（越大越先）",
                                     useLabelAsPlaceholder = true,
@@ -1096,7 +1101,7 @@ private fun A11yRuleEditorScreen(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextField(
+                                TallyOverlayTextField(
                                     state = cooldownState,
                                     label = "冷却防抖(秒)",
                                     useLabelAsPlaceholder = true,
@@ -1141,7 +1146,7 @@ private fun A11yRuleEditorScreen(
             )
 
             CardSection(title = "沙盒试跑（使用日志中的节点快照）") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -1272,7 +1277,7 @@ private fun FieldSelectorCard(
     onPickNode: () -> Unit,
 ) {
     val modeIdx = FieldSelector.ALL_MODES.indexOf(selector.mode).coerceAtLeast(0)
-    Card(
+    TallyOverlayCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
@@ -1315,7 +1320,7 @@ private fun FieldSelectorCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = valueState,
                             label = valueHint,
                             useLabelAsPlaceholder = true,
@@ -1341,7 +1346,7 @@ private fun FieldSelectorCard(
                             val v = offsetState.text.toString().filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 15) ?: 1
                             if (v != selector.offset) onChange(selector.copy(offset = v))
                         }
-                        TextField(
+                        TallyOverlayTextField(
                             state = offsetState,
                             label = "锚点后第几个非空节点（默认 1）",
                             useLabelAsPlaceholder = true,
@@ -1360,7 +1365,7 @@ private fun FieldSelectorCard(
                         val text = extractState.text.toString()
                         if (text != selector.extractRegex) onChange(selector.copy(extractRegex = text))
                     }
-                    TextField(
+                    TallyOverlayTextField(
                         state = extractState,
                         label = "二次清洗正则（可选，留空保留原文）",
                         useLabelAsPlaceholder = true,
@@ -1376,13 +1381,12 @@ private fun FieldSelectorCard(
 @Composable
 private fun RuleNodePickItem(node: CapturedNode, onClick: () -> Unit) {
     val shortId = node.viewId.substringAfter(":id/", node.viewId)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+    TallyOverlayCard(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick,
     ) {
         Text(
             text = "#${node.index}  ${node.displayText.ifBlank { "(无文本)" }}",
@@ -1504,8 +1508,7 @@ fun AutoAssetRulesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(innerPadding)
-                            .padding(horizontal = 12.dp),
+                            .padding(innerPadding),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
@@ -1530,7 +1533,7 @@ fun AutoAssetRulesScreen(
                             style = MiuixTheme.textStyles.headline2,
                             color = MiuixTheme.colorScheme.onSurface,
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = keywordState,
                             label = "页面出现该关键词时自动关联账户",
                             useLabelAsPlaceholder = true,
@@ -1593,7 +1596,7 @@ fun AutoAssetRulesScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.navigationBarsPadding().height(16.dp))
                     }
                 }
             }
@@ -1604,7 +1607,7 @@ fun AutoAssetRulesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CardSection(title = "常规设置") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
@@ -1625,7 +1628,7 @@ fun AutoAssetRulesScreen(
             }
 
             SmallTitle(text = "自动关联规则（${sortedRules.size}）")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),

@@ -33,6 +33,11 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayDropdownPreference
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.theme.primaryButtonColors
@@ -49,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -119,12 +125,10 @@ fun BudgetSettingSheet(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
-                .padding(horizontal = 4.dp),
         ) {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 SwitchPreference(
@@ -163,14 +167,13 @@ fun BudgetSettingSheet(
 
             if (enabled && !detailed) {
                 SmallTitle(text = "本月总预算")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = monthAmountState,
                             label = "输入月度预算金额",
                             useLabelAsPlaceholder = true,
@@ -184,10 +187,9 @@ fun BudgetSettingSheet(
 
             if (enabled && detailed) {
                 SmallTitle(text = "分类预算")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Column(
@@ -197,7 +199,7 @@ fun BudgetSettingSheet(
                         categories.forEach { cat ->
                             key(cat) {
                                 val state = categoryStates.getValue(cat)
-                                TextField(
+                                TallyOverlayTextField(
                                     state = state,
                                     label = cat,
                                     useLabelAsPlaceholder = true,
@@ -276,7 +278,6 @@ fun BudgetSettingSheet(
                 colors = primaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
             ) {
                 Text("保存预算", style = MiuixTheme.textStyles.button)
             }
@@ -348,26 +349,24 @@ fun GoalEditorSheet(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
-                .padding(horizontal = 4.dp),
         ) {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = nameState,
                         label = "目标名称",
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = targetState,
                         label = "目标金额",
                         useLabelAsPlaceholder = true,
@@ -375,7 +374,7 @@ fun GoalEditorSheet(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = savedState,
                         label = "当前已存金额",
                         useLabelAsPlaceholder = true,
@@ -390,7 +389,7 @@ fun GoalEditorSheet(
                             onSelect = { depositMode = it },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = depositState,
                             label = if (depositMode == 0) "本次存入金额（选填）" else "本次取出金额（选填）",
                             useLabelAsPlaceholder = true,
@@ -492,7 +491,6 @@ fun GoalEditorSheet(
                 colors = primaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
             ) {
                 Text("保存", style = MiuixTheme.textStyles.button)
             }
@@ -507,7 +505,6 @@ fun GoalEditorSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
                 )
             }
             Spacer(Modifier.navigationBarsPadding().height(16.dp))
@@ -573,7 +570,7 @@ fun QuickReimburseDialog(
         onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            TextField(
+            TallyOverlayTextField(
                 state = amountState,
                 label = "本次报销到账金额",
                 useLabelAsPlaceholder = true,
@@ -582,7 +579,7 @@ fun QuickReimburseDialog(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            OverlayDropdownPreference(
+            TallyOverlayDropdownPreference(
                 title = "入账账户",
                 items = assetOptions,
                 selectedIndex = assetIndex.coerceIn(0, assetOptions.lastIndex),
@@ -597,30 +594,27 @@ fun QuickReimburseDialog(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                TextButton(
+            TallyDialogActionRow {
+                TallyDialogActionButton(
                     text = "取消",
                     onClick = onDismiss,
-                    colors = ButtonDefaults.textButtonColors(),
+                    role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                TallyDialogActionButton(
                     text = "确认核销",
                     enabled = !submitting,
                     onClick = {
-                        if (!show || submitting) return@TextButton
-                        val currentTx = tx ?: return@TextButton
+                        if (!show || submitting) return@TallyDialogActionButton
+                        val currentTx = tx ?: return@TallyDialogActionButton
                         val delta = amountState.text.toString().trim().toDoubleOrNull()
                         if (delta == null || !delta.isFinite() || delta <= 0.0) {
                             errorText = "请输入大于 0 的有效报销金额"
-                            return@TextButton
+                            return@TallyDialogActionButton
                         }
                         if (delta > currentTx.remainingReimbursableAmount + 0.005) {
                             errorText = "金额不能超过待报销剩余（${trimDouble(currentTx.remainingReimbursableAmount)}）"
-                            return@TextButton
+                            return@TallyDialogActionButton
                         }
                         errorText = null
                         submitting = true
@@ -639,7 +633,7 @@ fun QuickReimburseDialog(
                         }
                         onDismiss()
                     },
-                    colors = primaryTextButtonColors(),
+                    role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.weight(1f),
                 )
             }

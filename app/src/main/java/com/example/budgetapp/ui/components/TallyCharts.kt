@@ -528,8 +528,11 @@ fun TallyYearHeatmap(
                                 val step = cellPx + gapPx
                                 val col = (offset.x / step).toInt().coerceIn(0, 6)
                                 val row = (offset.y / step).toInt().coerceIn(0, rows - 1)
-                                val dayNum = (row * 7 + col + 1).coerceIn(1, days)
-                                currentOnDayClick(ym.atDay(dayNum))
+                                val dayNum = row * 7 + col + 1
+                                val insideCell = offset.x - col * step <= cellPx && offset.y - row * step <= cellPx
+                                if (dayNum in 1..days && insideCell) {
+                                    currentOnDayClick(ym.atDay(dayNum))
+                                }
                             }
                         },
                 ) {

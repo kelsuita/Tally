@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,8 @@ import com.example.budgetapp.ai.AiChatHistoryManager
 import com.example.budgetapp.ai.AiConfig
 import com.example.budgetapp.ai.AiModelProfile
 import com.example.budgetapp.ui.components.TallyBottomSheet
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.icons.TallyIcons
@@ -165,9 +168,8 @@ fun AiSettingsScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(innerPadding)
-                        .padding(horizontal = 12.dp),
                 ) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = promptState,
                         label = "输入附加提示词规则",
                         useLabelAsPlaceholder = true,
@@ -236,13 +238,13 @@ fun AiSettingsScreen(
                             Text("保存", style = MiuixTheme.textStyles.button)
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
         },
     ) { _ ->
         CardSection(title = "基础开关") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -301,7 +303,7 @@ fun AiSettingsScreen(
         }
 
         CardSection(title = "接口与模型（OpenAI 兼容）") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -313,14 +315,14 @@ fun AiSettingsScreen(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextField(
+                TallyOverlayTextField(
                     state = baseUrlState,
                     label = "Base URL（如 https://api.openai.com/v1）",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = apiKeyState,
                     label = "API Key",
                     useLabelAsPlaceholder = true,
@@ -330,21 +332,21 @@ fun AiSettingsScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = textModelState,
                     label = "文本模型（如 gpt-4o-mini / deepseek-chat）",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = visionModelState,
                     label = "视觉模型（可选，用于截图识单）",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = audioModelState,
                     label = "语音模型（可选，用于语音转文字）",
                     useLabelAsPlaceholder = true,
@@ -402,7 +404,7 @@ fun AiSettingsScreen(
         }
 
         CardSection(title = "高级：独立接口覆写（可选）") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -418,8 +420,8 @@ fun AiSettingsScreen(
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
-                    TextField(state = textBaseUrlState, label = "文本 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-                    TextField(
+                    TallyOverlayTextField(state = textBaseUrlState, label = "文本 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                    TallyOverlayTextField(
                         state = textApiKeyState,
                         label = "文本 API Key 覆写",
                         useLabelAsPlaceholder = true,
@@ -429,8 +431,8 @@ fun AiSettingsScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(state = visionBaseUrlState, label = "视觉 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-                    TextField(
+                    TallyOverlayTextField(state = visionBaseUrlState, label = "视觉 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                    TallyOverlayTextField(
                         state = visionApiKeyState,
                         label = "视觉 API Key 覆写",
                         useLabelAsPlaceholder = true,
@@ -440,8 +442,8 @@ fun AiSettingsScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(state = audioBaseUrlState, label = "音频 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-                    TextField(
+                    TallyOverlayTextField(state = audioBaseUrlState, label = "音频 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                    TallyOverlayTextField(
                         state = audioApiKeyState,
                         label = "音频 API Key 覆写",
                         useLabelAsPlaceholder = true,
@@ -456,7 +458,7 @@ fun AiSettingsScreen(
         }
 
         CardSection(title = "自定义提示词") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -476,7 +478,7 @@ fun AiSettingsScreen(
         }
 
         CardSection(title = "AI 规则与帮助") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -500,7 +502,7 @@ fun AiSettingsScreen(
 
         if (profiles.isNotEmpty()) {
             CardSection(title = "已保存的模型预设") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)

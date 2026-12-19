@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.OutputTransformation
@@ -32,6 +33,8 @@ import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.formatDateTime
@@ -457,7 +460,6 @@ fun BackupSyncScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(innerPadding)
-                        .padding(horizontal = 12.dp),
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -475,7 +477,7 @@ fun BackupSyncScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
 
@@ -490,10 +492,9 @@ fun BackupSyncScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(innerPadding)
-                        .padding(horizontal = 12.dp),
                 ) {
                     if (duplicateGroups.isEmpty()) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        TallyOverlayCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = "未发现重复账单，账本数据非常干净！",
                                 style = MiuixTheme.textStyles.body1,
@@ -512,7 +513,7 @@ fun BackupSyncScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        TallyOverlayCard(modifier = Modifier.fillMaxWidth()) {
                             duplicateGroups.take(20).forEachIndexed { idx, group ->
                                 val first = group.transactions.firstOrNull()
                                 if (first != null) {
@@ -564,7 +565,7 @@ fun BackupSyncScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
 
@@ -594,7 +595,7 @@ fun BackupSyncScreen(
         },
     ) { _ ->
         CardSection(title = "本地备份与导出") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -659,7 +660,7 @@ fun BackupSyncScreen(
         }
 
         CardSection(title = "WebDAV 云端同步") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -689,21 +690,21 @@ fun BackupSyncScreen(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextField(
+                TallyOverlayTextField(
                     state = urlState,
                     label = "WebDAV 服务器地址",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = userState,
                     label = "用户名",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = pwdState,
                     label = "应用密码",
                     useLabelAsPlaceholder = true,
@@ -809,7 +810,7 @@ fun BackupSyncScreen(
         }
 
         CardSection(title = "数据维护") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)

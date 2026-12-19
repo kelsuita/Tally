@@ -29,6 +29,9 @@ import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.BigItem
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayDropdownPreference
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.theme.primaryButtonColors
@@ -142,16 +145,14 @@ fun AssetEditorSheet(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
-                .padding(horizontal = 4.dp),
         ) {
             SmallTitle(text = "基本信息")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
-                OverlayDropdownPreference(
+                TallyOverlayDropdownPreference(
                     title = "账户类型",
                     items = ASSET_TYPES,
                     selectedIndex = assetType,
@@ -163,14 +164,14 @@ fun AssetEditorSheet(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = nameState,
                         label = "账户名称",
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = amountState,
                         label = if (assetType == 1) "当前待还余额" else "账户余额",
                         useLabelAsPlaceholder = true,
@@ -178,7 +179,7 @@ fun AssetEditorSheet(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = noteState,
                         label = "备注（选填）",
                         useLabelAsPlaceholder = true,
@@ -196,10 +197,9 @@ fun AssetEditorSheet(
 
             if (assetCatEnabled && assetCategories.isNotEmpty()) {
                 SmallTitle(text = "账户分类")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     FlowRow(
@@ -225,17 +225,16 @@ fun AssetEditorSheet(
 
             if (assetType == 1) {
                 SmallTitle(text = "信用账户设置（选填）")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = creditLimitState,
                             label = "信用额度",
                             useLabelAsPlaceholder = true,
@@ -243,7 +242,7 @@ fun AssetEditorSheet(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = billingDayState,
                             label = "每月账单日（1-28）",
                             useLabelAsPlaceholder = true,
@@ -251,7 +250,7 @@ fun AssetEditorSheet(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = repaymentDayState,
                             label = if (repayType == 0) "每月固定还款日（1-28）" else "账单日后N天还款",
                             useLabelAsPlaceholder = true,
@@ -261,7 +260,7 @@ fun AssetEditorSheet(
                         )
                     }
                     HorizontalDivider()
-                    OverlayDropdownPreference(
+                    TallyOverlayDropdownPreference(
                         title = "还款日计算方式",
                         items = listOf("每月固定日期", "账单日后固定天数"),
                         selectedIndex = repayType,
@@ -272,14 +271,13 @@ fun AssetEditorSheet(
 
             if (assetType == 3) {
                 SmallTitle(text = "理财计息（选填）")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = interestRateState,
                             label = "年利率 (%)",
                             useLabelAsPlaceholder = true,
@@ -305,17 +303,16 @@ fun AssetEditorSheet(
 
             if (assetType == 4) {
                 SmallTitle(text = "分期信息")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = totalInstState,
                             label = "总期数",
                             useLabelAsPlaceholder = true,
@@ -323,7 +320,7 @@ fun AssetEditorSheet(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
+                        TallyOverlayTextField(
                             state = instAmountState,
                             label = "每期金额",
                             useLabelAsPlaceholder = true,
@@ -485,7 +482,6 @@ fun AssetEditorSheet(
                 colors = primaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
             ) {
                 Text("保存", style = MiuixTheme.textStyles.button)
             }
@@ -501,7 +497,6 @@ fun AssetEditorSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
                 )
             }
             Spacer(Modifier.navigationBarsPadding().height(16.dp))
@@ -582,13 +577,11 @@ fun AssetTransferSheet(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
-                .padding(horizontal = 4.dp),
         ) {
             if (transferableAssets.size < 2) {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
                 ) {
                     Text(
                         text = "至少需要 2 个可互转账户（不含分期计划）才能进行转账。",
@@ -598,20 +591,19 @@ fun AssetTransferSheet(
                     )
                 }
             } else {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
-                    OverlayDropdownPreference(
+                    TallyOverlayDropdownPreference(
                         title = "转出账户",
                         items = names,
                         selectedIndex = fromIndex.coerceIn(0, names.lastIndex),
                         onSelectedIndexChange = { fromIndex = it },
                     )
                     HorizontalDivider()
-                    OverlayDropdownPreference(
+                    TallyOverlayDropdownPreference(
                         title = "转入账户",
                         items = names,
                         selectedIndex = toIndex.coerceIn(0, names.lastIndex),
@@ -622,7 +614,7 @@ fun AssetTransferSheet(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = amountState,
                             label = "转账金额",
                             useLabelAsPlaceholder = true,
@@ -637,7 +629,7 @@ fun AssetTransferSheet(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (adjustMode != 0) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = feeState,
                                 label = if (adjustMode == 1) "优惠金额（转出账户少扣）" else "手续费（转出账户多扣）",
                                 useLabelAsPlaceholder = true,
@@ -646,7 +638,7 @@ fun AssetTransferSheet(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        TextField(
+                        TallyOverlayTextField(
                             state = noteState,
                             label = "备注（选填）",
                             useLabelAsPlaceholder = true,
@@ -704,7 +696,6 @@ fun AssetTransferSheet(
                     colors = primaryButtonColors(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
                 ) {
                     Text("确认转账", style = MiuixTheme.textStyles.button)
                 }
@@ -779,33 +770,31 @@ fun BigItemEditorSheet(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
-                .padding(horizontal = 4.dp),
         ) {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = nameState,
                         label = "物品名称",
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = categoryState,
                         label = "分类（如 数码、家电）",
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = priceState,
                         label = "购入价格",
                         useLabelAsPlaceholder = true,
@@ -813,7 +802,7 @@ fun BigItemEditorSheet(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextField(
+                    TallyOverlayTextField(
                         state = monthsState,
                         label = "预期使用月数",
                         useLabelAsPlaceholder = true,
@@ -823,7 +812,7 @@ fun BigItemEditorSheet(
                     )
                 }
                 HorizontalDivider()
-                OverlayDropdownPreference(
+                TallyOverlayDropdownPreference(
                     title = "当前状态",
                     items = BIG_ITEM_STATUSES,
                     selectedIndex = status,
@@ -832,7 +821,7 @@ fun BigItemEditorSheet(
                 if (status == BigItem.STATUS_RESOLD) {
                     HorizontalDivider()
                     Column(modifier = Modifier.padding(12.dp)) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = resaleState,
                             label = "转卖回血金额",
                             useLabelAsPlaceholder = true,
@@ -844,7 +833,7 @@ fun BigItemEditorSheet(
                 }
                 HorizontalDivider()
                 Column(modifier = Modifier.padding(12.dp)) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = noteState,
                         label = "备注（选填）",
                         useLabelAsPlaceholder = true,
@@ -934,7 +923,6 @@ fun BigItemEditorSheet(
                 colors = primaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
             ) {
                 Text("保存", style = MiuixTheme.textStyles.button)
             }
@@ -949,7 +937,6 @@ fun BigItemEditorSheet(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
                 )
             }
             Spacer(Modifier.navigationBarsPadding().height(16.dp))

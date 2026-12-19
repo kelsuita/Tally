@@ -40,6 +40,8 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
@@ -207,7 +209,6 @@ fun RecurringRulesScreen(
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
                         .padding(innerPadding)
-                        .padding(horizontal = 4.dp),
                 ) {
                     TallySegmentedTabs(
                         tabs = listOf("支出", "收入"),
@@ -218,12 +219,12 @@ fun RecurringRulesScreen(
                             else CategoryManager.getExpenseCategories(context)
                             if (selectedCategory !in list) selectedCategory = list.firstOrNull().orEmpty()
                         },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
+                    TallyOverlayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = amountState,
                                 label = "金额",
                                 useLabelAsPlaceholder = true,
@@ -247,14 +248,14 @@ fun RecurringRulesScreen(
                     }
 
                     SmallTitle(text = "周期")
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
+                    TallyOverlayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 unitLabels.forEachIndexed { idx, label ->
                                     TallyTagChip(text = "每$label", selected = unitIndex == idx, onClick = { unitIndex = idx })
                                 }
                             }
-                            TextField(
+                            TallyOverlayTextField(
                                 state = intervalState,
                                 label = "间隔数量（如每 2 月）",
                                 useLabelAsPlaceholder = true,
@@ -262,14 +263,14 @@ fun RecurringRulesScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            TextField(
+                            TallyOverlayTextField(
                                 state = startDateState,
                                 label = "开始日期（yyyy-MM-dd）",
                                 useLabelAsPlaceholder = true,
                                 lineLimits = TextFieldLineLimits.SingleLine,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            TextField(
+                            TallyOverlayTextField(
                                 state = triggerState,
                                 label = "生效时间（HH:mm）",
                                 useLabelAsPlaceholder = true,
@@ -280,7 +281,7 @@ fun RecurringRulesScreen(
                     }
 
                     SmallTitle(text = "关联资产与备注")
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
+                    TallyOverlayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TallyTagChip(text = "不关联资产", selected = selectedAssetId == 0, onClick = { selectedAssetId = 0 })
@@ -292,7 +293,7 @@ fun RecurringRulesScreen(
                                     )
                                 }
                             }
-                            TextField(
+                            TallyOverlayTextField(
                                 state = noteState,
                                 label = "备注（选填）",
                                 useLabelAsPlaceholder = true,
@@ -351,7 +352,7 @@ fun RecurringRulesScreen(
                             }
                         },
                         colors = primaryButtonColors(),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("保存规则", style = MiuixTheme.textStyles.button)
                     }
@@ -381,7 +382,7 @@ fun RecurringRulesScreen(
         },
     ) { _ ->
         if (rules.isEmpty()) {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 Text(
                     text = "暂无周期记账规则，点击右上角 + 新建（如每月房租、会员续费等）。",
                     style = MiuixTheme.textStyles.body1,
@@ -390,7 +391,7 @@ fun RecurringRulesScreen(
                 )
             }
         } else {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 rules.forEachIndexed { idx, rule ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
@@ -513,39 +514,39 @@ fun AutoRenewalScreen(
                 onDismissRequest = { showEditor = false },
             ) { innerPadding ->
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(scrollState).padding(innerPadding).padding(horizontal = 4.dp),
+                    Modifier.fillMaxWidth().verticalScroll(scrollState).padding(innerPadding),
                 ) {
                     TallySegmentedTabs(
                         tabs = listOf("每月", "每年", "自定义"),
                         selectedIndex = periodIndex,
                         onSelect = { periodIndex = it },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
+                    TallyOverlayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TextField(state = objectState, label = "项目名称（如 视频会员）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-                            TextField(state = amountState, label = "续费金额", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                            TallyOverlayTextField(state = objectState, label = "项目名称（如 视频会员）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                            TallyOverlayTextField(state = amountState, label = "续费金额", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                             if (periodIndex == 2) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextField(state = yearDateState, label = "年", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                                    TextField(state = monthDateState, label = "月", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                                    TextField(state = dayDateState, label = "日", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                    TallyOverlayTextField(state = yearDateState, label = "年", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                    TallyOverlayTextField(state = monthDateState, label = "月", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                    TallyOverlayTextField(state = dayDateState, label = "日", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                                 }
                             } else {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (periodIndex == 1) {
-                                        TextField(state = monthDateState, label = "月", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                        TallyOverlayTextField(state = monthDateState, label = "月", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                                     }
-                                    TextField(state = dayDateState, label = "日", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                    TallyOverlayTextField(state = dayDateState, label = "日", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                                 }
                             }
                         }
                     }
                     if (periodIndex == 2) {
-                        Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
+                        TallyOverlayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                TextField(state = durationState, label = "间隔数量", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                                TallyOverlayTextField(state = durationState, label = "间隔数量", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf("天", "周", "月", "年").forEachIndexed { idx, label ->
                                         TallyTagChip(text = "每 $label", selected = unitIndex == idx, onClick = { unitIndex = idx })
@@ -583,14 +584,14 @@ fun AutoRenewalScreen(
                             notify("续费项目已保存")
                         },
                         colors = primaryButtonColors(),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) { Text("保存", style = MiuixTheme.textStyles.button) }
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
         },
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             if (items.isEmpty()) {
                 Text(
                     text = "暂无自动续费项目，点击右上角 + 添加。",
@@ -654,11 +655,11 @@ fun OvertimeSettingsScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextField(state = salaryState, label = "月薪底薪（元）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                TextField(state = weekdayState, label = "工作日时薪（元/小时）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                TextField(state = holidayState, label = "节假日/周末时薪（元/小时）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                TallyOverlayTextField(state = salaryState, label = "月薪底薪（元）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                TallyOverlayTextField(state = weekdayState, label = "工作日时薪（元/小时）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                TallyOverlayTextField(state = holidayState, label = "节假日/周末时薪（元/小时）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
@@ -728,7 +729,7 @@ fun CurrencySettingsScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "启用多币种记账",
                 modifier = Modifier.preferenceFlashTarget("支持的币种"),
@@ -752,7 +753,7 @@ fun CurrencySettingsScreen(
             )
         }
         SmallTitle(text = "默认货币（${CURRENCY_OPTIONS.size} 种）")
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             FlowRow(
                 modifier = Modifier.padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -854,7 +855,7 @@ fun BudgetHistoryScreen(
             )
         },
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "日历预算底色",
                 summary = "在记账页日历中标识预算相关日期",
@@ -876,7 +877,7 @@ fun BudgetHistoryScreen(
         }
         if (finishedGoals.isNotEmpty()) {
             SmallTitle(text = "目标达成")
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 finishedGoals.forEachIndexed { idx, goal ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { deletingGoal = goal }
@@ -898,7 +899,7 @@ fun BudgetHistoryScreen(
             }
         }
         SmallTitle(text = "月度预算时间线")
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             if (months.isEmpty()) {
                 Text(
                     text = "暂无预算历史，设置月度预算后这里会记录每月的预算执行情况。",
@@ -959,7 +960,7 @@ fun ReimburseHistoryScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             if (sorted.isEmpty()) {
                 Text(
                     text = "暂无报销历史记录。为支出标记「待报销」并在预算页核销后，会在此显示记录。",

@@ -45,6 +45,10 @@ import com.example.budgetapp.ui.appearance.FontDownloads
 import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.theme.primaryTextButtonColors
 import kotlin.math.roundToInt
@@ -59,6 +63,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -275,43 +280,40 @@ fun FontSettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
+                    TallyDialogActionRow {
                         if (downloadFailed) {
-                            TextButton(
+                            TallyDialogActionButton(
                                 text = "暂不",
                                 onClick = {
                                     FontDownloads.reset()
                                     onUpdateAppearance(appearance.copy(fontChoice = AppFonts.FOLLOW_SYSTEM))
                                 },
-                                colors = ButtonDefaults.textButtonColors(),
+                                role = GlassDialogButtonRole.Normal,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(
+                            TallyDialogActionButton(
                                 text = "重试",
                                 onClick = { startSerifDownload() },
-                                colors = primaryTextButtonColors(),
+                                role = GlassDialogButtonRole.Primary,
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
-                            TextButton(
+                            TallyDialogActionButton(
                                 text = "取消",
                                 onClick = {
                                     FontDownloads.cancel(context)
                                     onUpdateAppearance(appearance.copy(fontChoice = AppFonts.FOLLOW_SYSTEM))
                                 },
-                                colors = ButtonDefaults.textButtonColors(),
+                                role = GlassDialogButtonRole.Normal,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(
+                            TallyDialogActionButton(
                                 text = "后台下载",
                                 onClick = {
                                     FontDownloads.hideDialog()
                                     notify("已转入后台下载，可在通知栏查看进度")
                                 },
-                                colors = primaryTextButtonColors(),
+                                role = GlassDialogButtonRole.Primary,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -352,11 +354,11 @@ fun FontSettingsScreen(
                 summary = importError.orEmpty(),
                 onDismissRequest = { importError = null },
             ) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    TextButton(
+                TallyDialogActionRow {
+                    TallyDialogActionButton(
                         text = "确定",
                         onClick = { importError = null },
-                        colors = primaryTextButtonColors(),
+                        role = GlassDialogButtonRole.Primary,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -369,7 +371,7 @@ fun FontSettingsScreen(
                 onDismissRequest = { weightDialog = false },
                 onDismissFinished = { weightHoldDown = false },
             ) {
-                TextField(
+                TallyOverlayTextField(
                     state = weightInput,
                     inputTransformation = InputTransformation {
                         val text = asCharSequence()
@@ -383,15 +385,14 @@ fun FontSettingsScreen(
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(
+                TallyDialogActionRow {
+                    TallyDialogActionButton(
                         text = "取消",
                         onClick = { weightDialog = false },
-                        colors = ButtonDefaults.textButtonColors(),
+                        role = GlassDialogButtonRole.Normal,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(20.dp))
-                    TextButton(
+                    TallyDialogActionButton(
                         text = "确定",
                         onClick = {
                             val weight = AppFonts.normalizeWeight(
@@ -403,8 +404,8 @@ fun FontSettingsScreen(
                             }
                             weightDialog = false
                         },
+                        role = GlassDialogButtonRole.Primary,
                         modifier = Modifier.weight(1f),
-                        colors = primaryTextButtonColors(),
                     )
                 }
             }
@@ -416,7 +417,7 @@ fun FontSettingsScreen(
         ) {
             FontPreviewCard()
 
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                 SettingsDropdownRow(
                     title = "字体选择",
                     modifier = Modifier.preferenceFlashTarget("字体选择"),
@@ -519,7 +520,7 @@ private const val SAMPLE_TEXT_NUM = "0123456789 !@#$%&  本月预算 3,280.00"
 /** 字体预览卡（对齐星愿 FontPreviewCard，自动沿用当前主题已应用的字体与生效范围）。 */
 @Composable
 fun FontPreviewCard() {
-    Card(
+    TallyOverlayCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
         cornerRadius = AppCardRadius,

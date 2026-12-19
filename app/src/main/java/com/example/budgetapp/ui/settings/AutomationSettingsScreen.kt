@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.vector.BgeEmbedder
 import com.example.budgetapp.vector.VectorLearningQueue
 import kotlinx.coroutines.Dispatchers
@@ -120,7 +122,6 @@ fun AutomationSettingsScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(innerPadding)
-                        .padding(horizontal = 12.dp),
                 ) {
                     TextButton(
                         text = "清空日志",
@@ -145,7 +146,7 @@ fun AutomationSettingsScreen(
                             modifier = Modifier.padding(16.dp),
                         )
                     } else {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        TallyOverlayCard(modifier = Modifier.fillMaxWidth()) {
                             logs.forEachIndexed { idx, entry ->
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text(
@@ -165,13 +166,13 @@ fun AutomationSettingsScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
         },
     ) { _ ->
         CardSection(title = "无障碍自动记账") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -256,7 +257,7 @@ fun AutomationSettingsScreen(
         }
 
         CardSection(title = "澎湃 OS 4 小爱 AI 记账劫持") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -333,7 +334,7 @@ fun AutomationSettingsScreen(
         }
 
         CardSection(title = "本地文本向量智能分类（BGE）") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)

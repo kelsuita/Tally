@@ -63,6 +63,11 @@ import com.example.budgetapp.ui.appearance.UI_SCALE_MIN
 import com.example.budgetapp.ui.appearance.normalizeLiquidBlur
 import com.example.budgetapp.ui.appearance.normalizeUiScale
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayDropdownPreference
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalStockPalette
@@ -80,6 +85,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -284,7 +290,7 @@ fun SettingsDropdownRow(
             enabled = enabled,
         )
     } else {
-        OverlayDropdownPreference(
+        TallyOverlayDropdownPreference(
             title = title,
             items = items,
             selectedIndex = selectedIndex,
@@ -328,7 +334,7 @@ fun ThemeModePicker(
                 modifier = Modifier.weight(1f),
             )
         }
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = "跟随系统",
                 modifier = Modifier.preferenceFlashTarget("跟随系统"),
@@ -349,7 +355,7 @@ private fun ThemeModePreview(
     modifier: Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    Card(
+    TallyOverlayCard(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.RadioButton
             selected = isSelected
@@ -479,7 +485,7 @@ fun PageScalePreference(
         onDismissRequest = { showDialog = false },
         onDismissFinished = { holdDown = false },
     ) {
-        TextField(
+        TallyOverlayTextField(
             state = input,
             inputTransformation = InputTransformation {
                 if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
@@ -492,15 +498,14 @@ fun PageScalePreference(
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
+        TallyDialogActionRow {
+            TallyDialogActionButton(
                 text = "取消",
                 onClick = { showDialog = false },
-                colors = ButtonDefaults.textButtonColors(),
+                role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(20.dp))
-            TextButton(
+            TallyDialogActionButton(
                 text = "确定",
                 onClick = {
                     commit(
@@ -509,8 +514,8 @@ fun PageScalePreference(
                     )
                     showDialog = false
                 },
+                role = GlassDialogButtonRole.Primary,
                 modifier = Modifier.weight(1f),
-                colors = primaryTextButtonColors(),
             )
         }
     }
@@ -571,7 +576,7 @@ fun LiquidBlurPreference(
         onDismissRequest = { showDialog = false },
         onDismissFinished = { holdDown = false },
     ) {
-        TextField(
+        TallyOverlayTextField(
             state = input,
             inputTransformation = InputTransformation {
                 val digits = asCharSequence().mapNotNull { it.digitToIntOrNull() }.joinToString("")
@@ -589,15 +594,14 @@ fun LiquidBlurPreference(
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
+        TallyDialogActionRow {
+            TallyDialogActionButton(
                 text = "取消",
                 onClick = { showDialog = false },
-                colors = ButtonDefaults.textButtonColors(),
+                role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(20.dp))
-            TextButton(
+            TallyDialogActionButton(
                 text = "确定",
                 onClick = {
                     val parsed = input.text.toString().toFloatOrNull() ?: LIQUID_BLUR_DEFAULT
@@ -605,8 +609,8 @@ fun LiquidBlurPreference(
                     onRadiusChangeFinished()
                     showDialog = false
                 },
+                role = GlassDialogButtonRole.Primary,
                 modifier = Modifier.weight(1f),
-                colors = primaryTextButtonColors(),
             )
         }
     }

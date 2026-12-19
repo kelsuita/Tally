@@ -51,6 +51,10 @@ import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
@@ -87,6 +91,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -141,7 +146,7 @@ fun PhotoBackupSettingsScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "启用照片备注备份",
                 summary = "记账添加照片时保存到指定文件夹",
@@ -169,7 +174,7 @@ fun PhotoBackupSettingsScreen(
                 )
             }
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "截图自动保存为照片备注",
                 modifier = Modifier.preferenceFlashTarget("截图自动保存为照片备注"),
@@ -224,7 +229,7 @@ fun AssetCategorySettingsScreen(
                 onDismissRequest = { showEditDialog = false },
             ) {
                 Column(Modifier.fillMaxWidth()) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = nameState,
                         label = "分类名称",
                         useLabelAsPlaceholder = true,
@@ -232,23 +237,23 @@ fun AssetCategorySettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        top.yukonga.miuix.kmp.basic.TextButton(
+                    TallyDialogActionRow {
+                        TallyDialogActionButton(
                             text = "取消",
                             onClick = { showEditDialog = false },
-                            colors = ButtonDefaults.textButtonColors(),
+                            role = GlassDialogButtonRole.Normal,
                             modifier = Modifier.weight(1f),
                         )
-                        top.yukonga.miuix.kmp.basic.TextButton(
+                        TallyDialogActionButton(
                             text = "保存",
                             onClick = {
                                 val name = nameState.text.toString().trim()
-                                if (name.isEmpty()) { notify("请输入分类名称"); return@TextButton }
-                                if (name.contains(',')) { notify("分类名称不能包含英文逗号"); return@TextButton }
+                                if (name.isEmpty()) { notify("请输入分类名称"); return@TallyDialogActionButton }
+                                if (name.contains(',')) { notify("分类名称不能包含英文逗号"); return@TallyDialogActionButton }
                                 if (editingIndex >= 0) {
                                     val old = categories[editingIndex]
                                     if (name != old) {
-                                        if (name in categories) { notify("该分类已存在"); return@TextButton }
+                                        if (name in categories) { notify("该分类已存在"); return@TallyDialogActionButton }
                                         categories[editingIndex] = name
                                         persist()
                                         scope.launch {
@@ -261,14 +266,14 @@ fun AssetCategorySettingsScreen(
                                         }
                                     }
                                 } else {
-                                    if (name in categories) { notify("该分类已存在"); return@TextButton }
+                                    if (name in categories) { notify("该分类已存在"); return@TallyDialogActionButton }
                                     categories.add(name)
                                     persist()
                                 }
                                 showEditDialog = false
                                 notify("资产分类已保存")
                             },
-                            colors = primaryTextButtonColors(),
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -298,7 +303,7 @@ fun AssetCategorySettingsScreen(
             )
         },
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "开启资产分类",
                 summary = "在资产账户编辑与列表中展示分类",
@@ -310,7 +315,7 @@ fun AssetCategorySettingsScreen(
             )
         }
         SmallTitle(text = "分类列表（${categories.size}）")
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             if (categories.isEmpty()) {
                 Text(
                     text = "暂无资产分类，点击右上角 + 添加（如 现金、银行卡、基金等）。",
@@ -472,7 +477,7 @@ fun VectorLearningScreen(
             )
         },
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "启用本地向量分类",
                 summary = if (modelReady) "BGE 模型已就绪（${VectorConfig.modelVersion(context)}）" else "首次启用后将在后台加载模型",
@@ -498,7 +503,7 @@ fun VectorLearningScreen(
             )
         }
         SmallTitle(text = "向量库状态")
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("样本 $count 条 · 分类对 $pairs 个 · 覆盖 $categories 个分类", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurface)
                 Text("锚点 $anchors 个 · 占用 ${"%.1f".format(Locale.US, bytes / 1024.0 / 1024.0)} MB · 失效样本 $stale 条", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -508,7 +513,7 @@ fun VectorLearningScreen(
             }
         }
         SmallTitle(text = "样本学习")
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TallySegmentedTabs(
                     tabs = listOf("本机账单", "导入 CSV"),
@@ -541,7 +546,7 @@ fun VectorLearningScreen(
         }
         if (resultTitle != null) {
             SmallTitle(text = "学习结果")
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(resultTitle.orEmpty(), style = MiuixTheme.textStyles.headline2, color = MiuixTheme.colorScheme.onSurface)
                     Text(resultSummary, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.primary)
@@ -549,7 +554,7 @@ fun VectorLearningScreen(
             }
         }
         SmallTitle(text = "维护操作")
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -681,7 +686,7 @@ fun AiCategoryRulesScreen(
                 onDismissRequest = { showEditor = false },
             ) { innerPadding ->
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(scrollState).padding(innerPadding).padding(horizontal = 4.dp),
+                    Modifier.fillMaxWidth().verticalScroll(scrollState).padding(innerPadding),
                 ) {
                     TallySegmentedTabs(
                         tabs = listOf("支出", "收入"),
@@ -695,12 +700,12 @@ fun AiCategoryRulesScreen(
                                 selectedSub = ""
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp)) {
+                    TallyOverlayCard(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = keywordState,
                                 label = "关键字（多个用空格分隔，最多 20 个）",
                                 useLabelAsPlaceholder = true,
@@ -755,7 +760,7 @@ fun AiCategoryRulesScreen(
                             saveValid(validation.validKeywords, typeIndex, selectedCategory, selectedSub, editingIndex)
                         },
                         colors = primaryButtonColors(),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) { Text("保存规则", style = MiuixTheme.textStyles.button) }
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
@@ -790,7 +795,7 @@ fun AiCategoryRulesScreen(
             )
         },
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             if (rules.isEmpty()) {
                 Text(
                     text = "暂无关键字规则。添加后 AI 识别账单时会优先按关键字匹配分类。",
@@ -894,7 +899,7 @@ fun AutoTrackLogScreen(
                 onDismissRequest = { detailSnapshot = null },
             ) { innerPadding ->
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding).padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding),
                 ) {
                     val snap = detailSnapshot
                     if (snap != null) {
@@ -924,7 +929,7 @@ fun AutoTrackLogScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
-                        Card(Modifier.fillMaxWidth()) {
+                        TallyOverlayCard(Modifier.fillMaxWidth()) {
                             snap.nodes.forEachIndexed { i, node ->
                                 Column(
                                     Modifier.fillMaxWidth().clickable { copyText("节点", node.displayText.ifBlank { node.viewId }) }
@@ -987,7 +992,7 @@ fun AutoTrackLogScreen(
         )
         Spacer(Modifier.height(8.dp))
         if (tabIndex == 0) {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 SwitchPreference(
                     title = "记录应用运行日志",
                     summary = "抓取本应用 Logcat 与崩溃异常（默认开启）",
@@ -1006,9 +1011,9 @@ fun AutoTrackLogScreen(
                     },
                 )
             }
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = searchState,
                         label = "搜索关键字 / 标签 / 包名",
                         useLabelAsPlaceholder = true,
@@ -1039,7 +1044,7 @@ fun AutoTrackLogScreen(
                     }
                 }
             }
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 if (logs.isEmpty()) {
                     Text(
                         text = "暂无匹配的日志记录",
@@ -1071,7 +1076,7 @@ fun AutoTrackLogScreen(
                 }
             }
         } else {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { refreshTick++ }, colors = primaryButtonColors(), modifier = Modifier.weight(1f)) {
                         Text("刷新快照", style = MiuixTheme.textStyles.button)
@@ -1081,7 +1086,7 @@ fun AutoTrackLogScreen(
                     }
                 }
             }
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 if (snapshots.isEmpty()) {
                     Text(
                         text = "暂无节点快照。抓取日志开启后，识别到账单页面时会自动保存最近 20 条节点树快照。",

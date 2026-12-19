@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.ui.components.PeriodStepperRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
@@ -121,7 +122,7 @@ fun FinancialReportScreen(
 
         val r = report
         if (isLoading) {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
@@ -134,7 +135,7 @@ fun FinancialReportScreen(
                 )
             }
         } else if (loadError != null || r == null) {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
@@ -158,7 +159,7 @@ fun FinancialReportScreen(
                 }
             }
         } else if (!r.hasData) {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
@@ -172,7 +173,7 @@ fun FinancialReportScreen(
             }
         } else {
             SmallTitle(text = "收支总览")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -209,7 +210,7 @@ fun FinancialReportScreen(
 
             if (r.topCategories.isNotEmpty()) {
                 SmallTitle(text = "支出结构")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -242,7 +243,7 @@ fun FinancialReportScreen(
             }
 
             SmallTitle(text = "消费习惯与亮点")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -283,7 +284,7 @@ fun FinancialReportScreen(
             }
 
             SmallTitle(text = "AI 财务点评")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)

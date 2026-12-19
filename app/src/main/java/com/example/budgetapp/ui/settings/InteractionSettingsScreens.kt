@@ -1,15 +1,7 @@
 package com.example.budgetapp.ui.settings
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,17 +13,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.util.HapticUtils
 import com.example.budgetapp.util.ThemeConfig
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 private fun rememberInteractionNotifier(): Pair<SnackbarHostState, (String) -> Unit> {
@@ -41,133 +31,6 @@ private fun rememberInteractionNotifier(): Pair<SnackbarHostState, (String) -> U
         { msg -> scope.launch { host.showSnackbar(msg, duration = SnackbarDuration.Short) } }
     }
     return host to notify
-}
-
-/** 自定义背景壁纸与顶栏样式设置页。 */
-@Composable
-fun WallpaperSettingsScreen(
-    onBack: () -> Unit,
-    showBackButton: Boolean = true,
-) {
-    val context = LocalContext.current
-    val (snackbarHostState, notify) = rememberInteractionNotifier()
-    var enabled by remember { mutableStateOf(ThemeConfig.isMiuixCustomBgEnabled(context)) }
-    var dayUri by remember { mutableStateOf(ThemeConfig.getMiuixCustomBgDayUri(context).orEmpty()) }
-    var nightUri by remember { mutableStateOf(ThemeConfig.getMiuixCustomBgNightUri(context).orEmpty()) }
-    var textMode by remember { mutableStateOf(ThemeConfig.getMiuixCustomBgTextMode(context)) }
-    var topBarStyle by remember { mutableStateOf(ThemeConfig.getMiuixTopBarStyle(context)) }
-
-    fun persistUri(uri: Uri, isNight: Boolean) {
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        val str = uri.toString()
-        if (!enabled) {
-            enabled = true
-            ThemeConfig.setMiuixCustomBgEnabled(context, true)
-        }
-        if (isNight) {
-            nightUri = str
-            ThemeConfig.setMiuixCustomBgNightUri(context, str)
-        } else {
-            dayUri = str
-            ThemeConfig.setMiuixCustomBgDayUri(context, str)
-        }
-        notify(if (isNight) "深色壁纸已设置" else "浅色壁纸已设置")
-    }
-
-    val dayPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) persistUri(uri, false)
-    }
-    val nightPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) persistUri(uri, true)
-    }
-
-    TallySecondaryScaffold(
-        title = "背景壁纸与顶栏",
-        onBack = onBack,
-        showBackButton = showBackButton,
-        snackbarHostState = snackbarHostState,
-    ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            SwitchPreference(
-                title = "启用自定义背景壁纸",
-                summary = "在应用页面底层显示自定义图片（浅色/深色可分别设置）",
-                checked = enabled,
-                onCheckedChange = {
-                    enabled = it
-                    ThemeConfig.setMiuixCustomBgEnabled(context, it)
-                    notify(if (it) "已启用自定义壁纸" else "已关闭自定义壁纸")
-                },
-            )
-        }
-        CardSection(title = "壁纸选择") {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                ArrowPreference(
-                    title = "浅色模式壁纸",
-                    summary = if (dayUri.isBlank()) "未设置" else dayUri,
-                    onClick = { dayPicker.launch(arrayOf("image/*")) },
-                )
-                if (dayUri.isNotBlank()) {
-                    ArrowPreference(
-                        title = "清除浅色壁纸",
-                        onClick = {
-                            dayUri = ""
-                            ThemeConfig.setMiuixCustomBgDayUri(context, null)
-                            notify("已清除浅色壁纸")
-                        },
-                    )
-                }
-                ArrowPreference(
-                    title = "深色模式壁纸",
-                    summary = if (nightUri.isBlank()) "未设置" else nightUri,
-                    onClick = { nightPicker.launch(arrayOf("image/*")) },
-                )
-                if (nightUri.isNotBlank()) {
-                    ArrowPreference(
-                        title = "清除深色壁纸",
-                        onClick = {
-                            nightUri = ""
-                            ThemeConfig.setMiuixCustomBgNightUri(context, null)
-                            notify("已清除深色壁纸")
-                        },
-                    )
-                }
-            }
-        }
-        CardSection(title = "背景文字与标题栏") {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                SettingsDropdownRow(
-                    title = "背景裸露文字颜色",
-                    summary = "壁纸无卡片遮挡区域（顶栏标题等）的文字颜色",
-                    items = ThemeConfig.MIUIX_BG_TEXT_MODE_LABELS.toList(),
-                    selectedIndex = textMode.coerceIn(0, 2),
-                    onSelectedIndexChange = {
-                        textMode = it
-                        ThemeConfig.setMiuixCustomBgTextMode(context, it)
-                    },
-                )
-                SettingsDropdownRow(
-                    title = "标题栏背景样式",
-                    summary = "自定义壁纸下的顶栏效果",
-                    items = ThemeConfig.MIUIX_TOPBAR_STYLE_LABELS.toList(),
-                    selectedIndex = topBarStyle.coerceIn(0, 1),
-                    onSelectedIndexChange = {
-                        topBarStyle = it
-                        ThemeConfig.setMiuixTopBarStyle(context, it)
-                    },
-                )
-            }
-        }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-            Text(
-                text = "提示：自定义壁纸只改变应用页面背景，卡片与弹窗仍保持 Miuix 表面色，确保内容清晰可读。",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-    }
 }
 
 /** 默认启动页与明细快捷按钮设置页。 */
@@ -189,7 +52,7 @@ fun DefaultPageSettingsScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SettingsDropdownRow(
                 title = "启动时默认页面",
                 summary = "每次打开应用后停留在指定标签页",
@@ -246,7 +109,7 @@ fun RecordInteractionSettingsScreen(
         snackbarHostState = snackbarHostState,
     ) { _ ->
         CardSection(title = "记账首页显示") {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 SettingsDropdownRow(
                     title = "记账页默认显示",
                     summary = "控制记账页列表默认筛选的收支模式",
@@ -279,7 +142,7 @@ fun RecordInteractionSettingsScreen(
             }
         }
         CardSection(title = "更多设置") {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 ArrowPreference(
                     title = "默认启动页面与明细快捷按钮",
                     summary = "设置打开应用默认停留的页面",
@@ -293,7 +156,7 @@ fun RecordInteractionSettingsScreen(
             }
         }
         CardSection(title = "振动反馈") {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 SwitchPreference(
                     title = "振动反馈",
                     summary = "关闭后全局禁用按钮与交互触感反馈",
@@ -336,7 +199,7 @@ fun HapticSettingsScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             SwitchPreference(
                 title = "总振动开关",
                 summary = "关闭后所有控件均不触发振动",
@@ -348,7 +211,7 @@ fun HapticSettingsScreen(
                 },
             )
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
             HapticUtils.Scope.values().forEach { scope ->
                 SwitchPreference(
                     title = scope.title,

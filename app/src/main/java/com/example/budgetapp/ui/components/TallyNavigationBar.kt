@@ -61,29 +61,30 @@ fun TallyNavigationBar(
     modifier: Modifier = Modifier,
     defaultWindowInsetsPadding: Boolean = true,
 ) {
-    val barColor = if (backdrop != null) Color.Transparent else background
+    val barBgModifier = if (backdrop != null) {
+        Modifier.textureBlur(
+            backdrop = backdrop,
+            shape = RectangleShape,
+            blurRadius = BlurDefaults.BlurRadius,
+            colors = BlurDefaults.blurColors(
+                blendColors = listOf(BlendColorEntry(background.copy(alpha = 0.8f))),
+            ),
+        )
+    } else {
+        Modifier.background(background)
+    }
     when {
         !floating -> Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .then(
-                    if (backdrop != null) {
-                        Modifier.textureBlur(
-                            backdrop = backdrop,
-                            shape = RectangleShape,
-                            blurRadius = BlurDefaults.BlurRadius,
-                            colors = BlurDefaults.blurColors(
-                                blendColors = listOf(BlendColorEntry(background.copy(alpha = 0.8f))),
-                            ),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .background(barColor),
+            modifier = modifier.fillMaxWidth(),
         ) {
+            // 独立背景层承载模糊/底色，NavigationBar 前台保持透明。
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(barBgModifier),
+            )
             NavigationBar(
-                color = barColor,
+                color = Color.Transparent,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
             ) {
                 items.forEachIndexed { index, item ->

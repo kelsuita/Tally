@@ -63,6 +63,10 @@ import com.example.budgetapp.R
 import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
@@ -98,6 +102,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -150,7 +155,7 @@ fun SecuritySettingsScreen(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (pinDialogWasEdit) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = currentPinState,
                             label = "输入当前密码",
                             useLabelAsPlaceholder = true,
@@ -163,7 +168,7 @@ fun SecuritySettingsScreen(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    TextField(
+                    TallyOverlayTextField(
                         state = pinState,
                         label = "输入新数字密码（至少 4 位）",
                         useLabelAsPlaceholder = true,
@@ -175,7 +180,7 @@ fun SecuritySettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))
-                    TextField(
+                    TallyOverlayTextField(
                         state = confirmPinState,
                         label = "再次确认新密码",
                         useLabelAsPlaceholder = true,
@@ -195,31 +200,31 @@ fun SecuritySettingsScreen(
                         )
                     }
                     Spacer(Modifier.height(16.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        TextButton(
+                    TallyDialogActionRow {
+                        TallyDialogActionButton(
                             text = "取消",
                             onClick = { showPinDialog = false },
-                            colors = ButtonDefaults.textButtonColors(),
+                            role = GlassDialogButtonRole.Normal,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
+                        TallyDialogActionButton(
                             text = "保存",
                             onClick = {
                                 if (pinDialogWasEdit) {
                                     if (!com.example.budgetapp.util.AppPassword.verify(context, currentPinState.text.toString())) {
                                         pinError = "当前密码不正确"
-                                        return@TextButton
+                                        return@TallyDialogActionButton
                                     }
                                 }
                                 val pwd = pinState.text.toString()
                                 val confirm = confirmPinState.text.toString()
                                 if (pwd.length < 4 || !pwd.all { it.isDigit() }) {
                                     pinError = "密码至少需要 4 位纯数字"
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 if (pwd != confirm) {
                                     pinError = "两次输入的密码不一致"
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 com.example.budgetapp.util.AppPassword.set(context, pwd)
                                 MyApplication.isUnlocked = true
@@ -228,7 +233,7 @@ fun SecuritySettingsScreen(
                                 showPinDialog = false
                                 notify("应用锁密码已保存")
                             },
-                            colors = primaryTextButtonColors(),
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -258,7 +263,7 @@ fun SecuritySettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CardSection(title = "应用锁") {
-                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                TallyOverlayCard(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     ArrowPreference(
                         title = if (hasPassword) "修改应用锁密码" else "设置应用锁密码",
                         modifier = Modifier.preferenceFlashTarget("应用锁密码"),
@@ -294,7 +299,7 @@ fun SecuritySettingsScreen(
             }
 
             CardSection(title = "显示偏好") {
-                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                TallyOverlayCard(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     SwitchPreference(
                         title = "账单备注单行显示",
                         modifier = Modifier.preferenceFlashTarget("账单备注单行显示"),
@@ -318,7 +323,7 @@ fun SecuritySettingsScreen(
             }
 
             CardSection(title = "支持的币种") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .preferenceFlashTarget("支持的币种"),

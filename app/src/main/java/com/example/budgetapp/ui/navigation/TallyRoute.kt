@@ -64,9 +64,6 @@ sealed interface TallyRoute : NavKey {
     data object About : TallyRoute
 
     @Serializable
-    data object WallpaperSettings : TallyRoute
-
-    @Serializable
     data object DefaultPageSettings : TallyRoute
 
     @Serializable

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.Goal
 import com.example.budgetapp.database.Transaction
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.combineScrollPadding
@@ -185,7 +186,7 @@ fun BudgetPage(
         ) {
             item(key = "hero_title") { SmallTitle(text = "本月预算") }
             item(key = "hero_card") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -261,7 +262,7 @@ fun BudgetPage(
                             TextButton(
                                 text = "调整预算",
                                 onClick = { onOpenBudgetSettings(currentMonth) },
-                                colors = ButtonDefaults.textButtonColors(),
+                                colors = primaryTextButtonColors(),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -295,7 +296,7 @@ fun BudgetPage(
             if (categoryBreakdown.isNotEmpty()) {
                 item(key = "cat_title") { SmallTitle(text = "分类预算") }
                 item(key = "cat_card") {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -347,7 +348,7 @@ fun BudgetPage(
                     SmallTitle(text = "待报销 · ${formatMoney(totalPending)}")
                 }
                 item(key = "reimburse_card") {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -419,7 +420,7 @@ fun BudgetPage(
 
             if (sortedGoals.isEmpty()) {
                 item(key = "goals_empty") {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -448,7 +449,7 @@ fun BudgetPage(
                         (goal.savedAmount / goal.targetAmount).toFloat().coerceIn(0f, 1f)
                     } else 0f
                     val pct = (ratio * 100f).roundToInt()
-                    Card(
+                    TallyOverlayCard(
                         onClick = { onEditGoal(goal) },
                         modifier = Modifier
                             .fillMaxWidth()

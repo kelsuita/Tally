@@ -50,8 +50,11 @@ import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.PeriodStepperRow
+import com.example.budgetapp.ui.components.LocalTallyContentBackdrop
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyFab
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
@@ -122,6 +125,7 @@ fun DetailsPage(
     val pageBackground = LocalPageBackground.current
     val shellBackdrop = LocalShellBackdrop.current ?: LocalPageBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) pageBackdrop else null
     val singleLineRemark = rememberSingleLineRemark()
     val filterScrollState = rememberScrollState()
@@ -206,7 +210,10 @@ fun DetailsPage(
         }
     }
 
-    CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
+    CompositionLocalProvider(
+        LocalPageBackdrop provides effectiveBackdrop,
+        LocalTallyContentBackdrop provides if (glassActive && blurActive) contentBackdrop else null,
+    ) {
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (bottomClearance > 0.dp) {
@@ -263,6 +270,13 @@ fun DetailsPage(
     ) { innerPadding ->
         val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + if (showQuickButton) 80.dp else 16.dp)
         Box(modifier = Modifier.fillMaxSize()) {
+        if (glassActive && effectiveBackdrop != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(contentBackdrop),
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -283,7 +297,7 @@ fun DetailsPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    TextField(
+                    TallyOverlayTextField(
                         state = searchState,
                         label = "搜索分类、备注、标签或金额",
                         useLabelAsPlaceholder = true,
@@ -391,7 +405,7 @@ fun DetailsPage(
             }
 
             item(key = "summary") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -412,7 +426,7 @@ fun DetailsPage(
 
             if (filtered.isEmpty()) {
                 item(key = "empty") {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -440,7 +454,7 @@ fun DetailsPage(
                     items = filtered,
                     key = { _, tx -> "amt_${tx.id}" },
                 ) { _, tx ->
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -471,7 +485,7 @@ fun DetailsPage(
                         }
                     }
                     SmallTitle(text = title)
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -506,13 +520,11 @@ fun DetailsPage(
                 .verticalScroll(filterScrollState)
                 .padding(innerPadding)
                 .navigationBarsPadding()
-                .padding(horizontal = 4.dp),
         ) {
             SmallTitle(text = "排序方式")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 FlowRow(
@@ -531,10 +543,9 @@ fun DetailsPage(
             }
 
             SmallTitle(text = "账单类型")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 FlowRow(
@@ -560,10 +571,9 @@ fun DetailsPage(
 
             if (allCategories.isNotEmpty()) {
                 SmallTitle(text = "分类")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     FlowRow(
@@ -589,10 +599,9 @@ fun DetailsPage(
 
             if (assets.isNotEmpty()) {
                 SmallTitle(text = "资产账户")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     FlowRow(
@@ -618,10 +627,9 @@ fun DetailsPage(
 
             if (allTags.isNotEmpty()) {
                 SmallTitle(text = "场景标签")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     FlowRow(
@@ -647,8 +655,7 @@ fun DetailsPage(
 
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
+                    .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TextButton(

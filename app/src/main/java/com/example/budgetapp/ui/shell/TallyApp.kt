@@ -64,6 +64,8 @@ import com.example.budgetapp.ui.appearance.normalizeLiquidBlur
 import com.example.budgetapp.ui.components.LocalSnackbarHostState
 import com.example.budgetapp.ui.components.TallyNavItem
 import com.example.budgetapp.ui.components.TallyNavigationBar
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.isMiuixWideWindow
 import com.example.budgetapp.ui.components.lockBarGestures
 import com.example.budgetapp.ui.components.rememberSelectionCoordinator
@@ -117,9 +119,7 @@ import com.example.budgetapp.ui.settings.SecuritySettingsScreen
 import com.example.budgetapp.ui.settings.SettingsHubScreen
 import com.example.budgetapp.ui.settings.UserNoticeScreen
 import com.example.budgetapp.ui.settings.VectorLearningScreen
-import com.example.budgetapp.ui.settings.WallpaperSettingsScreen
 import com.example.budgetapp.ui.theme.LocalBlurActive
-import com.example.budgetapp.ui.theme.LocalCustomWallpaperActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalIsDarkTheme
 import com.example.budgetapp.ui.theme.LocalLiquidBackdrop
@@ -302,7 +302,6 @@ fun TallyApp(
                     onUpdateAppearance = onUpdateAppearance,
                     onOpenFont = { pushRoute(TallyRoute.FontSettings) },
                     onOpenNavigation = { pushRoute(TallyRoute.NavigationSettings) },
-                    onOpenWallpaper = { pushRoute(TallyRoute.WallpaperSettings) },
                     onBack = popRoute,
                 )
             }
@@ -384,9 +383,6 @@ fun TallyApp(
             }
             entry<TallyRoute.About>(swipeDismiss = swipeDismiss) {
                 AboutScreen(onBack = popRoute, onNavigate = pushRoute)
-            }
-            entry<TallyRoute.WallpaperSettings>(swipeDismiss = swipeDismiss) {
-                WallpaperSettingsScreen(onBack = popRoute)
             }
             entry<TallyRoute.DefaultPageSettings>(swipeDismiss = swipeDismiss) {
                 DefaultPageSettingsScreen(onBack = popRoute)
@@ -476,12 +472,7 @@ private fun TallyShell(
     onNavigate: (TallyRoute) -> Unit,
 ) {
     val pageBackground = LocalPageBackground.current
-    val wallpaperActive = LocalCustomWallpaperActive.current
-    val barBackground = if (wallpaperActive) {
-        if (LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.78f)
-    } else {
-        pageBackground
-    }
+    val barBackground = pageBackground
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val isDark = LocalIsDarkTheme.current
@@ -562,7 +553,7 @@ private fun TallyShell(
 
     val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val liquidBackdrop = rememberLiquidLayerBackdrop {
-        drawRect(if (wallpaperActive) barBackground else pageBackground)
+        drawRect(pageBackground)
         drawContent()
     }
     val effectiveBackdrop = if (blurActive) backdrop else null
@@ -942,7 +933,7 @@ private fun AppLockOverlay(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
@@ -970,7 +961,7 @@ private fun AppLockOverlay(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(Modifier.height(16.dp))
-                TextField(
+                TallyOverlayTextField(
                     state = pinState,
                     label = "解锁密码",
                     useLabelAsPlaceholder = true,

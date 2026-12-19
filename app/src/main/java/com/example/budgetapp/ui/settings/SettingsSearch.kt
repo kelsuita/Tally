@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.navigation.TallyRoute
 import top.yukonga.miuix.kmp.basic.Card
@@ -206,13 +207,6 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         TallyRoute.AppearanceSettings,
         summary = "调整字体与组件比例",
         section = "交互与显示",
-    )
-    entry(
-        SettingsSearchGroup.Appearance,
-        "自定义背景壁纸",
-        TallyRoute.WallpaperSettings,
-        summary = "日/夜壁纸、裸露文字颜色与标题栏背景样式",
-        section = "主题与色彩",
     )
     entry(
         SettingsSearchGroup.Appearance,
@@ -503,7 +497,7 @@ fun SettingsSearchOverlay(
             if (query.isNotBlank() && groups.isEmpty()) {
                 item(key = "settings_search_empty") {
                     SearchResultWidthSlot(wideLayout = wideLayout) {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -546,7 +540,7 @@ fun SettingsSearchOverlay(
             groups.forEach { (group, entries) ->
                 item(key = "search_${group.name}") {
                     SearchResultWidthSlot(wideLayout = wideLayout) {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                             Column(Modifier.fillMaxWidth()) {
                                 entries.forEachIndexed { entryIndex, entry ->
                                     SettingsSearchResultRow(

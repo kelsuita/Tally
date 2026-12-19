@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,10 @@ import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.icons.TallyIcons
@@ -68,6 +73,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -121,7 +127,7 @@ fun LedgerManagerScreen(
                 onDismissRequest = { showCreateNormal = false },
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = nameState,
                         label = "账本名称（最多 4 字）",
                         useLabelAsPlaceholder = true,
@@ -129,7 +135,7 @@ fun LedgerManagerScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))
-                    TextField(
+                    TallyOverlayTextField(
                         state = descState,
                         label = "备注（选填）",
                         useLabelAsPlaceholder = true,
@@ -137,26 +143,31 @@ fun LedgerManagerScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        TextButton(text = "取消", onClick = { showCreateNormal = false }, modifier = Modifier.weight(1f))
-                        TextButton(
+                    TallyDialogActionRow {
+                        TallyDialogActionButton(
+                            text = "取消",
+                            onClick = { showCreateNormal = false },
+                            role = GlassDialogButtonRole.Normal,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TallyDialogActionButton(
                             text = "创建",
                             onClick = {
                                 val name = nameState.text.toString().trim()
                                 if (name.isEmpty()) {
                                     notify("请输入账本名称")
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 if (name.length > LedgerManager.MAX_NAME_LENGTH) {
                                     notify("账本名称最多 ${LedgerManager.MAX_NAME_LENGTH} 个字")
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 viewModel.createLedger(name, descState.text.toString().trim(), LedgerEntity.TYPE_NORMAL, true) { _ ->
                                     notify("已创建账本「$name」")
                                 }
                                 showCreateNormal = false
                             },
-                            colors = primaryTextButtonColors(),
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -170,7 +181,7 @@ fun LedgerManagerScreen(
                 onDismissRequest = { showCreateAa = false },
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = nameState,
                         label = "账本名称（如 毕业旅行）",
                         useLabelAsPlaceholder = true,
@@ -178,7 +189,7 @@ fun LedgerManagerScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))
-                    TextField(
+                    TallyOverlayTextField(
                         state = ownerState,
                         label = "你的昵称",
                         useLabelAsPlaceholder = true,
@@ -186,15 +197,20 @@ fun LedgerManagerScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        TextButton(text = "取消", onClick = { showCreateAa = false }, modifier = Modifier.weight(1f))
-                        TextButton(
+                    TallyDialogActionRow {
+                        TallyDialogActionButton(
+                            text = "取消",
+                            onClick = { showCreateAa = false },
+                            role = GlassDialogButtonRole.Normal,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TallyDialogActionButton(
                             text = "创建",
                             onClick = {
                                 val name = nameState.text.toString().trim()
                                 if (name.isEmpty()) {
                                     notify("请输入 AA 账本名称")
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 val nick = ownerState.text.toString().trim().ifEmpty { "我" }
                                 viewModel.createAaLedger(name, descState.text.toString().trim(), nick) { id ->
@@ -204,7 +220,7 @@ fun LedgerManagerScreen(
                                 }
                                 showCreateAa = false
                             },
-                            colors = primaryTextButtonColors(),
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -228,7 +244,7 @@ fun LedgerManagerScreen(
             )
         },
     ) { _ ->
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -265,7 +281,7 @@ fun LedgerManagerScreen(
                 },
             )
         }
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -350,7 +366,7 @@ fun LedgerManagerScreen(
                 },
             )
         }
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -403,7 +419,7 @@ fun LedgerManagerScreen(
         }
 
         CardSection(title = "AA 同步服务配置（可选）") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -415,14 +431,14 @@ fun LedgerManagerScreen(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextField(
+                TallyOverlayTextField(
                     state = serverUrlState,
                     label = "同步服务地址（https://...）",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                TallyOverlayTextField(
                     state = passcodeState,
                     label = "创建房间口令（可选）",
                     useLabelAsPlaceholder = true,
@@ -509,7 +525,7 @@ fun AaLedgerScreen(
                 onDismissRequest = { showAddMember = false },
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = memberNameState,
                         label = "成员昵称",
                         useLabelAsPlaceholder = true,
@@ -517,17 +533,22 @@ fun AaLedgerScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        TextButton(text = "取消", onClick = { showAddMember = false }, modifier = Modifier.weight(1f))
-                        TextButton(
+                    TallyDialogActionRow {
+                        TallyDialogActionButton(
+                            text = "取消",
+                            onClick = { showAddMember = false },
+                            role = GlassDialogButtonRole.Normal,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TallyDialogActionButton(
                             text = "添加",
                             onClick = {
                                 val name = memberNameState.text.toString().trim()
-                                if (name.isEmpty()) return@TextButton
+                                if (name.isEmpty()) return@TallyDialogActionButton
                                 viewModel.addAaMember(ledgerId, name) { notify("已添加成员「$name」") }
                                 showAddMember = false
                             },
-                            colors = primaryTextButtonColors(),
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -544,26 +565,24 @@ fun AaLedgerScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(innerPadding)
-                        .padding(horizontal = 4.dp),
                 ) {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp)
                             .padding(bottom = 12.dp),
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = titleState,
                                 label = "消费标题（如 晚饭火锅）",
                                 useLabelAsPlaceholder = true,
                                 lineLimits = TextFieldLineLimits.SingleLine,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            TextField(
+                            TallyOverlayTextField(
                                 state = amountState,
                                 label = "总金额（元）",
                                 useLabelAsPlaceholder = true,
@@ -643,11 +662,10 @@ fun AaLedgerScreen(
                         colors = primaryButtonColors(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
                     ) {
                         Text("保存", style = MiuixTheme.textStyles.button)
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
 
@@ -696,7 +714,7 @@ fun AaLedgerScreen(
                 },
             )
         }
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -722,7 +740,7 @@ fun AaLedgerScreen(
         }
 
         SmallTitle(text = "结算方案")
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
@@ -772,7 +790,7 @@ fun AaLedgerScreen(
 
         if (ledger?.isArchived != true) {
             SmallTitle(text = "自动记账接管")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -799,7 +817,7 @@ fun AaLedgerScreen(
         }
 
         SmallTitle(text = "AA 消费明细")
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)

@@ -55,6 +55,10 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.formatDateTime
@@ -89,6 +93,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -304,7 +309,6 @@ fun RecordEditorSheet(
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
-                .padding(horizontal = 4.dp),
         ) {
             if (editingTx == null || editingTx.type in 0..1) {
                 val tabIndex = when (txType) { 1 -> 1; 3 -> 2; 4 -> 3; else -> 0 }
@@ -336,14 +340,12 @@ fun RecordEditorSheet(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
                 )
                 Spacer(Modifier.height(12.dp))
             } else {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Text(
@@ -356,14 +358,13 @@ fun RecordEditorSheet(
             }
 
             if (txType == 3 || txType == 4) {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 12.dp),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextField(
+                        TallyOverlayTextField(
                             state = targetObjectState,
                             label = if (txType == 3) "输入负债对象（必填）" else "输入借出对象（必填）",
                             useLabelAsPlaceholder = true,
@@ -380,10 +381,9 @@ fun RecordEditorSheet(
             }
 
             // 金额与币种
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 Row(
@@ -398,7 +398,7 @@ fun RecordEditorSheet(
                         onClick = { if (editingTx?.type != 2) showCurrencyPicker = true },
                     )
                     Spacer(Modifier.width(10.dp))
-                    TextField(
+                    TallyOverlayTextField(
                         state = amountState,
                         label = "输入金额",
                         useLabelAsPlaceholder = true,
@@ -412,10 +412,9 @@ fun RecordEditorSheet(
 
             // 分类选择
             SmallTitle(text = "分类")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 FlowRow(
@@ -459,10 +458,9 @@ fun RecordEditorSheet(
 
             // 日期时间
             SmallTitle(text = "时间")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 val epochMillis = selectedDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -498,10 +496,9 @@ fun RecordEditorSheet(
 
             // 资产与账本
             SmallTitle(text = "账户与账本")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 FlowRow(
@@ -550,14 +547,13 @@ fun RecordEditorSheet(
 
             // 备注与标签
             SmallTitle(text = "备注与标签")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = remarkState,
                         label = "添加备注（支持 #标签）",
                         useLabelAsPlaceholder = true,
@@ -606,10 +602,9 @@ fun RecordEditorSheet(
                 }
             }
             SmallTitle(text = "照片备注")
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -682,10 +677,9 @@ fun RecordEditorSheet(
             }
 
             // 高级选项折叠
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
                     .padding(bottom = 12.dp),
             ) {
                 SwitchPreference(
@@ -750,7 +744,7 @@ fun RecordEditorSheet(
                                 onCheckedChange = { syncToBigItem = it },
                             )
                             if (syncToBigItem) {
-                                TextField(
+                                TallyOverlayTextField(
                                     state = bigItemNameState,
                                     label = "大件名称（留空默认取备注或分类）",
                                     useLabelAsPlaceholder = true,
@@ -936,7 +930,6 @@ fun RecordEditorSheet(
                 colors = primaryButtonColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
             ) {
                 Text(
                     text = if (editingTx != null) "保存修改" else "保存账单",
@@ -948,8 +941,7 @@ fun RecordEditorSheet(
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (editingTx.type != 2) {
@@ -1006,9 +998,10 @@ fun RecordEditorSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            TextButton(
+            TallyDialogActionButton(
                 text = "关闭",
                 onClick = { showCurrencyPicker = false },
+                role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1164,22 +1157,19 @@ private fun DateTimeWheelDialog(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                TextButton(
+            TallyDialogActionRow {
+                TallyDialogActionButton(
                     text = "取消",
                     onClick = onDismiss,
-                    colors = ButtonDefaults.textButtonColors(),
+                    role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                TallyDialogActionButton(
                     text = "确定",
                     onClick = {
                         onConfirm(LocalDateTime.of(year, month, clampedDay, hour, minute))
                     },
-                    colors = primaryTextButtonColors(),
+                    role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -46,9 +46,11 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.BarPoint
 import com.example.budgetapp.ui.components.ChartSlice
 import com.example.budgetapp.ui.components.PeriodStepperRow
+import com.example.budgetapp.ui.components.LocalTallyContentBackdrop
 import com.example.budgetapp.ui.components.TallyBarChart
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyDonutChart
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.TallyTrendLineChart
@@ -112,6 +114,7 @@ fun StatsPage(
     val pageBackground = LocalPageBackground.current
     val shellBackdrop = LocalShellBackdrop.current ?: LocalPageBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) pageBackdrop else null
     val singleLineRemark = rememberSingleLineRemark()
 
@@ -124,6 +127,7 @@ fun StatsPage(
     var selectedBar by remember { mutableStateOf<Int?>(null) }
     var drilldownCategory by remember { mutableStateOf<String?>(null) }
     var retainedDrilldownCategory by remember { mutableStateOf<String?>(null) }
+    var pendingEditTx by remember { mutableStateOf<Transaction?>(null) }
     if (drilldownCategory != null) {
         retainedDrilldownCategory = drilldownCategory
     }
@@ -279,7 +283,10 @@ fun StatsPage(
         else -> FinanceColors.expense
     }
 
-    CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
+    CompositionLocalProvider(
+        LocalPageBackdrop provides effectiveBackdrop,
+        LocalTallyContentBackdrop provides if (glassActive && blurActive) contentBackdrop else null,
+    ) {
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (bottomClearance > 0.dp) {
@@ -313,6 +320,13 @@ fun StatsPage(
     ) { innerPadding ->
         val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
         Box(modifier = Modifier.fillMaxSize()) {
+        if (glassActive && effectiveBackdrop != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(contentBackdrop),
+            )
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -365,7 +379,7 @@ fun StatsPage(
             }
 
             item(key = "summary") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -419,7 +433,7 @@ fun StatsPage(
             if (typeMode != 2) {
                 item(key = "donut") {
                     SmallTitle(text = "分类占比")
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -439,7 +453,7 @@ fun StatsPage(
             } else {
                 item(key = "balance_compare") {
                     SmallTitle(text = "收支对比")
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -475,7 +489,7 @@ fun StatsPage(
 
             item(key = "trend") {
                 SmallTitle(text = if (periodMode == 0) "每日趋势" else "月度趋势")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -502,7 +516,7 @@ fun StatsPage(
             if (periodMode == 1 && yearHeatmapData.isNotEmpty()) {
                 item(key = "heatmap") {
                     SmallTitle(text = if (typeMode == 1) "年度收入热力图" else "年度支出热力图")
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -527,7 +541,7 @@ fun StatsPage(
             if (categoryStats.isNotEmpty()) {
                 item(key = "ranking") {
                     SmallTitle(text = "分类排行（点击查看明细）")
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -540,7 +554,10 @@ fun StatsPage(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { drilldownCategory = cat }
+                                    .clickable {
+                                        pendingEditTx = null
+                                        drilldownCategory = cat
+                                    }
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                             ) {
                                 Row(
@@ -605,6 +622,10 @@ fun StatsPage(
             if (drilldownCategory == null) {
                 retainedDrilldownCategory = null
             }
+            pendingEditTx?.let { tx ->
+                pendingEditTx = null
+                onEditRecord(tx)
+            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -612,16 +633,14 @@ fun StatsPage(
                 .fillMaxWidth()
                 .padding(innerPadding)
                 .navigationBarsPadding()
-                .padding(horizontal = 4.dp),
         ) {
             items(
                 items = drillTransactions,
                 key = { "${it.id}_${it.date}" },
             ) { tx ->
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .padding(bottom = 8.dp),
                 ) {
                     TransactionItemRow(
@@ -629,8 +648,8 @@ fun StatsPage(
                         assetName = txAssetName(tx, assetsById),
                         singleLineRemark = singleLineRemark,
                         onClick = {
+                            pendingEditTx = originalTxById[tx.id] ?: tx
                             drilldownCategory = null
-                            onEditRecord(originalTxById[tx.id] ?: tx)
                         },
                     )
                 }

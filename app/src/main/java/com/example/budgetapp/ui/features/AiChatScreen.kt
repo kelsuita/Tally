@@ -50,6 +50,8 @@ import com.example.budgetapp.ai.TransactionDraft
 import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyConfirmDialog
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryRawScaffold
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
@@ -349,7 +351,7 @@ fun AiChatScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = inputState,
                         label = if (mode == 0) "例如：咖啡28元、发工资8000" else "问问你的账本数据",
                         useLabelAsPlaceholder = true,
@@ -429,7 +431,7 @@ fun AiChatScreen(
                         Spacer(Modifier.height(6.dp))
                         entry.drafts.forEachIndexed { draftIdx, draft ->
                             val confirmed = draftIdx in entry.confirmedDraftIndexes
-                            Card(
+                            TallyOverlayCard(
                                 modifier = Modifier.widthIn(max = 310.dp),
                             ) {
                                 Row(

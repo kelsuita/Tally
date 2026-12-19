@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.ai.AiConfig
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.ui.theme.primaryTextButtonColors
@@ -47,7 +48,7 @@ object OnboardingPrefs {
 @Composable
 private fun GuideArticle(title: String, body: String) {
     CardSection(title = title) {
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
             Text(
                 text = body.trimIndent().replace("**", ""),
                 style = MiuixTheme.textStyles.body2,
@@ -88,7 +89,7 @@ fun OnboardingScreen(
         onBack = onBack ?: { onFinish() },
         showBackButton = showBackButton,
     ) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("本地优先的 Android 记账应用", style = MiuixTheme.textStyles.title3, color = MiuixTheme.colorScheme.onSurface)
                 Text(
@@ -99,7 +100,7 @@ fun OnboardingScreen(
             }
         }
         CardSection(title = "先做几个基础选择") {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+            TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
                 SwitchPreference(
                     title = "隐藏加班相关元素",
                     summary = "不需要加班工资/工时记录时可关闭入口",
@@ -126,7 +127,7 @@ fun OnboardingScreen(
                 )
             }
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
             Text(
                 text = "继续即表示你已阅读并同意《用户须知》与《隐私政策》。本应用不强制登录账号，AI 与云同步功能仅在你自己配置后使用。",
                 style = MiuixTheme.textStyles.footnote1,
@@ -187,7 +188,7 @@ fun UserNoticeScreen(
             账单、资产、预算、报销与照片路径等数据默认仅保存在本机。AI 识单仅在你自己填写 API Key 后向对应模型服务发送必要的文本或截图内容；WebDAV 同步仅上传到你配置的服务器。应用锁密码使用本地哈希校验，不会上传。
             """,
         )
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = "项目源码与反馈",
                 summary = "GitHub · kelsuita/Tally",
@@ -246,7 +247,7 @@ fun AiGuideScreen(
     onOpenAiSettings: () -> Unit = {},
 ) {
     TallySecondaryScaffold(title = "AI 记账配置指南", onBack = onBack, showBackButton = showBackButton) { _ ->
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = "前往 AI 模型设置",
                 summary = "填写 Base URL、API Key 与模型名称",
@@ -289,7 +290,7 @@ fun DonateScreen(
             "感谢使用柏芸记账",
             "如果这个应用对你的日常记账有帮助，欢迎在 GitHub 关注项目、提交问题与建议，或向身边有需要的朋友推荐。你的反馈会帮助应用持续改进。",
         )
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
+        TallyOverlayCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = "访问 GitHub 项目主页",
                 summary = "查看更新记录、反馈问题与支持作者",

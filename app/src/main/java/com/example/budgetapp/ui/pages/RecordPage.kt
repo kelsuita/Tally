@@ -61,7 +61,11 @@ import com.example.budgetapp.database.LedgerEntity
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.PeriodStepperRow
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
 import com.example.budgetapp.ui.components.TallyFab
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.TransactionItemRow
@@ -94,6 +98,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -410,7 +415,7 @@ fun RecordPage(
             }
 
             item(key = "hero") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -492,7 +497,7 @@ fun RecordPage(
             }
 
             item(key = "calendar") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -593,7 +598,7 @@ fun RecordPage(
             }
 
             item(key = "day_list") {
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -669,9 +674,10 @@ fun RecordPage(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            TextButton(
+            TallyDialogActionButton(
                 text = "取消",
                 onClick = { showLedgerPicker = false },
+                role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -686,7 +692,7 @@ fun RecordPage(
         Column(modifier = Modifier.fillMaxWidth()) {
             val rate = overtimeRateState.text.toString().toDoubleOrNull() ?: 0.0
             val hours = overtimeHoursState.text.toString().toDoubleOrNull() ?: 0.0
-            TextField(
+            TallyOverlayTextField(
                 state = overtimeRateState,
                 label = "时薪（元/小时）",
                 useLabelAsPlaceholder = true,
@@ -695,7 +701,7 @@ fun RecordPage(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            TextField(
+            TallyOverlayTextField(
                 state = overtimeHoursState,
                 label = "加班时长（小时）",
                 useLabelAsPlaceholder = true,
@@ -710,22 +716,22 @@ fun RecordPage(
                 color = FinanceColors.income,
             )
             Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextButton(
+            TallyDialogActionRow {
+                TallyDialogActionButton(
                     text = "取消",
                     onClick = { showOvertimeDialog = false },
-                    colors = ButtonDefaults.textButtonColors(),
+                    role = GlassDialogButtonRole.Normal,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                TallyDialogActionButton(
                     text = "记录",
                     onClick = {
-                        if (rate <= 0.0 || !rate.isFinite()) return@TextButton
-                        if (hours <= 0.0 || !hours.isFinite()) return@TextButton
+                        if (rate <= 0.0 || !rate.isFinite()) return@TallyDialogActionButton
+                        if (hours <= 0.0 || !hours.isFinite()) return@TallyDialogActionButton
                         onRecordOvertime(rate, hours, selectedDate)
                         showOvertimeDialog = false
                     },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.weight(1f),
                 )
             }

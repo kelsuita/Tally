@@ -59,6 +59,7 @@ import com.example.budgetapp.BuildConfig
 import com.example.budgetapp.ai.AiConfig
 import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.components.SecondaryTopBarIcon
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.combineScrollPadding
 import com.example.budgetapp.ui.components.isMiuixWideWindow
@@ -117,7 +118,6 @@ private fun readSettingsLiveStatus(context: Context): SettingsLiveStatus {
 private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
     TallyRoute.FontSettings -> TallyRoute.AppearanceSettings
     TallyRoute.NavigationSettings -> TallyRoute.AppearanceSettings
-    TallyRoute.WallpaperSettings -> TallyRoute.AppearanceSettings
     TallyRoute.RecordInteractionSettings -> TallyRoute.AppearanceSettings
     TallyRoute.DefaultPageSettings -> TallyRoute.RecordInteractionSettings
     TallyRoute.HapticSettings -> TallyRoute.RecordInteractionSettings
@@ -138,7 +138,6 @@ private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
 private fun settingsStackForTarget(target: TallyRoute): List<TallyRoute> = when (target) {
     TallyRoute.FontSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.FontSettings)
     TallyRoute.NavigationSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.NavigationSettings)
-    TallyRoute.WallpaperSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.WallpaperSettings)
     TallyRoute.RecordInteractionSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings)
     TallyRoute.DefaultPageSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings, TallyRoute.DefaultPageSettings)
     TallyRoute.HapticSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings, TallyRoute.HapticSettings)
@@ -175,7 +174,7 @@ private fun SettingsDirectoryContent(
         else -> "跟随系统"
     }
 
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+    TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SettingsEntryRow(
             title = "外观与主题",
             icon = { SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Appearance) },
@@ -188,12 +187,6 @@ private fun SettingsDirectoryContent(
             icon = { SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Tags) },
             selected = selectedRoute == TallyRoute.CategorySettings,
             onClick = { onSelectRoute(TallyRoute.CategorySettings) },
-        )
-        SettingsEntryRow(
-            title = "自定义背景壁纸",
-            icon = { SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Appearance) },
-            selected = selectedRoute == TallyRoute.WallpaperSettings,
-            onClick = { onSelectRoute(TallyRoute.WallpaperSettings) },
         )
         SettingsEntryRow(
             title = "记账与交互",
@@ -209,7 +202,7 @@ private fun SettingsDirectoryContent(
         )
     }
 
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+    TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SettingsEntryRow(
             title = "多账本与 AA 记账",
             icon = { SettingsEntryIcon(SettingsAccents.Blue, TallyIcons.Book) },
@@ -262,7 +255,7 @@ private fun SettingsDirectoryContent(
         )
     }
 
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+    TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SettingsEntryRow(
             title = "AI 记账助手",
             icon = { SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Notes) },
@@ -309,7 +302,7 @@ private fun SettingsDirectoryContent(
         )
     }
 
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+    TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SettingsEntryRow(
             title = "安全与通用",
             icon = { SettingsEntryIcon(SettingsAccents.Green, TallyIcons.Security) },
@@ -631,7 +624,6 @@ fun SettingsHubScreen(
                                     onUpdateAppearance = onUpdateAppearance,
                                     onOpenFont = { pushRight(TallyRoute.FontSettings) },
                                     onOpenNavigation = { pushRight(TallyRoute.NavigationSettings) },
-                                    onOpenWallpaper = { pushRight(TallyRoute.WallpaperSettings) },
                                     onBack = popRight,
                                     showBackButton = canPopRight,
                                 )
@@ -726,11 +718,6 @@ fun SettingsHubScreen(
                                     onBack = popRight,
                                     showBackButton = canPopRight,
                                     onNavigate = { pushRight(it) },
-                                )
-
-                                TallyRoute.WallpaperSettings -> WallpaperSettingsScreen(
-                                    onBack = popRight,
-                                    showBackButton = canPopRight,
                                 )
 
                                 TallyRoute.RecordInteractionSettings -> RecordInteractionSettingsScreen(
@@ -841,7 +828,6 @@ fun SettingsHubScreen(
                                     onUpdateAppearance = onUpdateAppearance,
                                     onOpenFont = { pushRight(TallyRoute.FontSettings) },
                                     onOpenNavigation = { pushRight(TallyRoute.NavigationSettings) },
-                                    onOpenWallpaper = { pushRight(TallyRoute.WallpaperSettings) },
                                     onBack = popRight,
                                     showBackButton = false,
                                 )

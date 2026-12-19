@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,10 @@ import com.example.budgetapp.ui.components.SecondaryTopBarIcon
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallyDialogActionButton
+import com.example.budgetapp.ui.components.TallyDialogActionRow
+import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallyOverlayTextField
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
@@ -50,6 +55,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -132,7 +138,7 @@ fun CategorySettingsScreen(
                 onDismissRequest = { showAddDialog = false },
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    TextField(
+                    TallyOverlayTextField(
                         state = newCatState,
                         label = "分类名称",
                         useLabelAsPlaceholder = true,
@@ -140,38 +146,35 @@ fun CategorySettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        TextButton(
+                    TallyDialogActionRow {
+                        TallyDialogActionButton(
                             text = "取消",
                             onClick = { showAddDialog = false },
-                            colors = ButtonDefaults.textButtonColors(),
+                            role = GlassDialogButtonRole.Normal,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(
+                        TallyDialogActionButton(
                             text = "添加",
                             onClick = {
                                 val name = newCatState.text.toString().trim()
                                 if (name.isEmpty()) {
                                     notify("请输入分类名称")
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 if (name.contains(',')) {
                                     notify("分类名称不能包含英文逗号")
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 if (name in activeList) {
                                     notify("该分类已存在")
-                                    return@TextButton
+                                    return@TallyDialogActionButton
                                 }
                                 activeList.add(name)
                                 persistActive()
                                 showAddDialog = false
                                 notify("已添加「$name」")
                             },
-                            colors = primaryTextButtonColors(),
+                            role = GlassDialogButtonRole.Primary,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -209,12 +212,10 @@ fun CategorySettingsScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .padding(innerPadding)
-                        .padding(horizontal = 4.dp),
                 ) {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp)
                             .padding(bottom = 12.dp),
                     ) {
                         Row(
@@ -223,7 +224,7 @@ fun CategorySettingsScreen(
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextField(
+                            TallyOverlayTextField(
                                 state = newSubState,
                                 label = "输入二级分类名称",
                                 useLabelAsPlaceholder = true,
@@ -259,10 +260,9 @@ fun CategorySettingsScreen(
                         }
                     }
                     if (subList.isNotEmpty()) {
-                        Card(
+                        TallyOverlayCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
                                 .padding(bottom = 12.dp),
                         ) {
                             FlowRow(
@@ -286,7 +286,7 @@ fun CategorySettingsScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
         },
@@ -302,7 +302,7 @@ fun CategorySettingsScreen(
         Spacer(Modifier.height(8.dp))
 
         CardSection(title = "分类选项") {
-            Card(
+            TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
@@ -354,7 +354,7 @@ fun CategorySettingsScreen(
             else activeList.associateWith { CategoryManager.getSubCategories(context, it).size }
         }
         SmallTitle(text = "当前分类（${activeList.size} 项）")
-        Card(
+        TallyOverlayCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)

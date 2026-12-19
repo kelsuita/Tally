@@ -83,12 +83,15 @@ fun TallySecondaryScaffold(
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
     val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) backdrop else null
+    val effectiveContentBackdrop = if (glassActive && blurActive) contentBackdrop else null
     var viewportTop by remember { mutableFloatStateOf(0f) }
     var viewportHeight by remember { mutableFloatStateOf(0f) }
 
     CompositionLocalProvider(
         LocalPageBackdrop provides effectiveBackdrop,
+        LocalTallyContentBackdrop provides effectiveContentBackdrop,
         LocalSnackbarHostState provides snackbarHostState,
         LocalSettingsScrollState provides (if (scrollable) scrollState else null),
         LocalSettingsViewportTop provides viewportTop,
@@ -146,6 +149,13 @@ fun TallySecondaryScaffold(
                         viewportHeight = it.size.height.toFloat()
                     },
             ) {
+                if (effectiveContentBackdrop != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(contentBackdrop),
+                    )
+                }
                 if (scrollable) {
                     val scrollAdapter = rememberScrollBarAdapter(scrollState)
                     Column(
@@ -231,10 +241,13 @@ fun TallySecondaryRawScaffold(
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
     val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) backdrop else null
+    val effectiveContentBackdrop = if (glassActive && blurActive) contentBackdrop else null
 
     CompositionLocalProvider(
         LocalPageBackdrop provides effectiveBackdrop,
+        LocalTallyContentBackdrop provides effectiveContentBackdrop,
         LocalSnackbarHostState provides snackbarHostState,
     ) {
         Scaffold(
@@ -268,6 +281,13 @@ fun TallySecondaryRawScaffold(
                 .background(pageBackground)
                 .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
             Box(modifier = Modifier.fillMaxSize()) {
+                if (effectiveContentBackdrop != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(contentBackdrop),
+                    )
+                }
                 content(innerPadding, backdropMod)
                 overlays()
             }

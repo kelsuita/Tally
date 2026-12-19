@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.BigItem
 import com.example.budgetapp.database.Transaction
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.combineScrollPadding
@@ -155,7 +156,7 @@ fun AssetsPage(
         ) {
             item(key = "hero") {
                 SmallTitle(text = "资产总览")
-                Card(
+                TallyOverlayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -237,7 +238,7 @@ fun AssetsPage(
             if (groupedAccounts.isEmpty()) {
                 item(key = "accounts_empty") {
                     SmallTitle(text = "资产账户")
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -267,7 +268,7 @@ fun AssetsPage(
                     }
                     item(key = "group_$groupName") {
                         SmallTitle(text = "$groupName · ${formatCompactMoney(subtotal)}")
-                        Card(
+                        TallyOverlayCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
@@ -315,7 +316,7 @@ fun AssetsPage(
 
             if (bigItems.isEmpty()) {
                 item(key = "big_items_empty") {
-                    Card(
+                    TallyOverlayCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
@@ -350,7 +351,7 @@ fun AssetsPage(
                         BigItem.STATUS_RESOLD -> FinanceColors.income
                         else -> progressAccent()
                     }
-                    Card(
+                    TallyOverlayCard(
                         onClick = { onEditBigItem(item) },
                         modifier = Modifier
                             .fillMaxWidth()

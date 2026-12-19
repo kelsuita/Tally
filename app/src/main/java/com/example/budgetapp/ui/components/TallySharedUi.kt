@@ -24,14 +24,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
-import com.example.budgetapp.ui.theme.primaryTextButtonColors
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -39,11 +38,9 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
-import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState?> { null }
@@ -103,8 +100,9 @@ fun TallyTagChip(
 }
 
 /**
- * 统一分段标签栏：Glass 激活时使用 GlassTabRow（selectedIndex/onSelect），
- * 否则使用标准 TabRow（selectedTabIndex/onTabSelected）。
+ * 统一分段标签栏：Glass 激活且存在可用采样源时使用官方 GlassSegmentedTabRow
+ * （连体玻璃轨道 + 滑动指示器，surfaceAlpha 随顶栏重叠状态联动），
+ * 否则回退到标准 TabRow（selectedTabIndex/onTabSelected）。
  */
 @Composable
 fun TallySegmentedTabs(
@@ -113,17 +111,22 @@ fun TallySegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     floatingOverBackdrop: Boolean = false,
+    surfaceAlpha: Float? = null,
 ) {
     val glassActive = LocalGlassActive.current
     val blurActive = LocalBlurActive.current
-    val backdrop = LocalPageBackdrop.current
-    if (floatingOverBackdrop && glassActive && backdrop != null) {
-        GlassTabRow(
+    val overlayGlass = LocalTallyGlassOverlay.current
+    val backdrop = LocalTallyOverlayBackdrop.current
+        ?: LocalTallyContentBackdrop.current
+        ?: LocalPageBackdrop.current
+    if ((overlayGlass || glassActive) && backdrop != null) {
+        GlassSegmentedTabRow(
             tabs = tabs,
             selectedIndex = selectedIndex,
             onSelect = onSelect,
             backdrop = backdrop,
             modifier = modifier,
+            surfaceAlpha = surfaceAlpha ?: LocalTallyTopBarSurfaceAlpha.current,
         )
     } else {
         TabRow(
@@ -194,15 +197,6 @@ fun TallyConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val glassActive = LocalGlassActive.current
-    val backdrop = LocalPageBackdrop.current
-    var latchedGlass by remember { mutableStateOf(glassActive && backdrop != null) }
-    LaunchedEffect(show, glassActive, backdrop) {
-        if (!show) {
-            latchedGlass = glassActive && backdrop != null
-        }
-    }
-    val useGlass = latchedGlass && backdrop != null
     var confirmed by remember { mutableStateOf(false) }
     LaunchedEffect(show) {
         if (show) confirmed = false
@@ -214,61 +208,24 @@ fun TallyConfirmDialog(
         summary = summary,
         onDismissRequest = onDismiss,
     ) {
-        if (useGlass) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                GlassDialogButton(
-                    onClick = onDismiss,
-                    role = GlassDialogButtonRole.Normal,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(cancelText, style = MiuixTheme.textStyles.button)
-                }
-                GlassDialogButton(
-                    onClick = {
-                        if (!show || confirmed) return@GlassDialogButton
-                        confirmed = true
-                        onConfirm()
-                        onDismiss()
-                    },
-                    role = if (destructive) GlassDialogButtonRole.Destructive else GlassDialogButtonRole.Primary,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(confirmText, style = MiuixTheme.textStyles.button)
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                TextButton(
-                    text = cancelText,
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = confirmText,
-                    onClick = {
-                        if (!show || confirmed) return@TextButton
-                        confirmed = true
-                        onConfirm()
-                        onDismiss()
-                    },
-                    colors = if (destructive) {
-                        ButtonDefaults.textButtonColors(
-                            color = MiuixTheme.colorScheme.errorContainer,
-                            textColor = MiuixTheme.colorScheme.error,
-                        )
-                    } else {
-                        primaryTextButtonColors()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+        TallyDialogActionRow {
+            TallyDialogActionButton(
+                text = cancelText,
+                onClick = onDismiss,
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.weight(1f),
+            )
+            TallyDialogActionButton(
+                text = confirmText,
+                onClick = {
+                    if (!show || confirmed) return@TallyDialogActionButton
+                    confirmed = true
+                    onConfirm()
+                    onDismiss()
+                },
+                role = if (destructive) GlassDialogButtonRole.Destructive else GlassDialogButtonRole.Primary,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -284,38 +241,41 @@ fun PeriodStepperRow(
     modifier: Modifier = Modifier,
     trailingAction: (@Composable () -> Unit)? = null,
 ) {
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
-        IconButton(onClick = onPrevious) {
-            Icon(
-                imageVector = TallyIcons.Back,
-                contentDescription = "上一周期",
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.Center,
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 56.dp),
+            style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
+            color = MiuixTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-        }
-        IconButton(onClick = onNext) {
-            Icon(
-                imageVector = TallyIcons.Forward,
-                contentDescription = "下一周期",
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        if (trailingAction != null) {
-            trailingAction()
+            IconButton(onClick = onPrevious) {
+                Icon(
+                    imageVector = TallyIcons.Back,
+                    contentDescription = "上一周期",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onNext) {
+                Icon(
+                    imageVector = TallyIcons.Forward,
+                    contentDescription = "下一周期",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (trailingAction != null) {
+                trailingAction()
+            }
         }
     }
 }

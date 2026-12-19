@@ -35,6 +35,7 @@ import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.appearance.normalizeLiquidBlur
 import com.example.budgetapp.ui.components.TallyNavItem
 import com.example.budgetapp.ui.components.TallyNavigationBar
+import com.example.budgetapp.ui.components.TallyOverlayCard
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.isMiuixWideWindow
 import com.example.budgetapp.ui.components.lockBarGestures
@@ -43,7 +44,6 @@ import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalIsDarkTheme
 import com.example.budgetapp.ui.theme.LocalPageBackground
 import com.example.budgetapp.ui.theme.isWallpaperPaletteAvailable
-import com.example.budgetapp.util.ThemeConfig
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card
@@ -78,7 +78,6 @@ fun AppearanceSettingsScreen(
     onOpenNavigation: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
-    onOpenWallpaper: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val activity = remember(context) { findComponentActivity(context) }
@@ -126,7 +125,7 @@ fun AppearanceSettingsScreen(
             )
 
             CardSection(title = "主题与色彩") {
-                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     SwitchPreference(
                         title = "Monet 动态取色",
                         modifier = Modifier.preferenceFlashTarget("Monet 动态取色"),
@@ -225,16 +224,6 @@ fun AppearanceSettingsScreen(
                         summary = "当前：${fontChoiceName(appearance.fontChoice)}",
                         onClick = onOpenFont,
                     )
-                    ArrowPreference(
-                        title = "自定义背景壁纸与顶栏",
-                        modifier = Modifier.preferenceFlashTarget("自定义背景壁纸"),
-                        summary = if (ThemeConfig.isMiuixCustomBgEnabled(context) && ThemeConfig.isMiuixCustomBgActive(context)) {
-                            "已启用自定义壁纸"
-                        } else {
-                            "设置日/夜壁纸、裸露文字颜色与标题栏样式"
-                        },
-                        onClick = onOpenWallpaper,
-                    )
                     AnimatedVisibility(
                         visible = blurActive,
                         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
@@ -252,7 +241,7 @@ fun AppearanceSettingsScreen(
             }
 
             CardSection(title = "交互与显示") {
-                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     ArrowPreference(
                         title = "底部导航栏",
                         modifier = Modifier.preferenceFlashTarget("底部导航栏"),
@@ -367,7 +356,7 @@ fun NavigationSettingsScreen(
                 onInteractingChange = { previewInteracting = it },
             )
 
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                 SwitchPreference(
                     title = "悬浮底部导航栏",
                     modifier = Modifier.preferenceFlashTarget("悬浮底部导航栏"),
@@ -407,7 +396,7 @@ fun NavigationSettingsScreen(
             }
 
             CardSection(title = "主导航标签") {
-                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                TallyOverlayCard(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     SwitchPreference(
                         title = "显示「明细」标签",
                         modifier = Modifier.preferenceFlashTarget("显示「明细」标签"),
@@ -454,7 +443,7 @@ private fun NavigationPreviewCard(
         }
     } else null
 
-    Card(
+    TallyOverlayCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(12.dp),
