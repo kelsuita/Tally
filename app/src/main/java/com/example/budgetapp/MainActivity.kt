@@ -1,0 +1,147 @@
+package com.example.budgetapp
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModelProvider
+import com.example.budgetapp.ui.appearance.TallyAppearance
+import com.example.budgetapp.ui.appearance.TallyAppearanceStore
+import com.example.budgetapp.ui.navigation.TallyRoute
+import com.example.budgetapp.ui.shell.TallyApp
+import com.example.budgetapp.ui.theme.TallyTheme
+import com.example.budgetapp.util.ThemeConfig
+import com.example.budgetapp.viewmodel.FinanceViewModel
+import com.example.budgetapp.widget.MiuixWidgetEngine
+import com.example.budgetapp.xiaoai.XiaoAiHookConfig
+
+class MainActivity : FragmentActivity() {
+
+    private lateinit var financeViewModel: FinanceViewModel
+
+    private var appearance by mutableStateOf(TallyAppearance())
+    private var monetTick by mutableIntStateOf(0)
+    private var isLocked by mutableStateOf(false)
+    private var requestedTabId by mutableStateOf<String?>(null)
+    private var requestedRoute by mutableStateOf<TallyRoute?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        financeViewModel = ViewModelProvider(this)[FinanceViewModel::class.java]
+        appearance = TallyAppearanceStore.load(this)
+        refreshLockState()
+        handleIntent(intent)
+
+        setContent {
+            TallyTheme(
+                appearance = appearance,
+                monetTick = monetTick,
+            ) {
+                TallyApp(
+                    viewModel = financeViewModel,
+                    appearance = appearance,
+                    onUpdateAppearance = { updated ->
+                        appearance = updated
+                        TallyAppearanceStore.save(this, updated)
+                    },
+                    requestedTabId = requestedTabId,
+                    onConsumeRequestedTab = { requestedTabId = null },
+                    requestedRoute = requestedRoute,
+                    onConsumeRequestedRoute = { requestedRoute = null },
+                    isLocked = isLocked,
+                    onVerifyPassword = { input ->
+                        val prefs = getSharedPreferences(ThemeConfig.PREFS_NAME, MODE_PRIVATE)
+                        val expected = prefs.getString("app_password", "").orEmpty()
+                        val matched = expected.isNotEmpty() && input == expected
+                        if (matched) {
+                            MyApplication.isUnlocked = true
+                            isLocked = false
+                        }
+                        matched
+                    },
+                    onRequestBiometric = if (canUseBiometric()) {
+                        { showBiometricPrompt() }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        monetTick++
+        refreshLockState()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun refreshLockState() {
+        val prefs = getSharedPreferences(ThemeConfig.PREFS_NAME, MODE_PRIVATE)
+        val pwd = prefs.getString("app_password", "").orEmpty()
+        isLocked = pwd.isNotEmpty() && !MyApplication.isUnlocked
+    }
+
+    private fun canUseBiometric(): Boolean {
+        val mgr = BiometricManager.from(this)
+        val result = mgr.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        return result == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun showBiometricPrompt() {
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    MyApplication.isUnlocked = true
+                    isLocked = false
+                }
+            },
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("解锁柏芸记账")
+            .setSubtitle("验证指纹或面容以继续")
+            .setNegativeButtonText("使用密码")
+            .build()
+        prompt.authenticate(info)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.getStringExtra(MiuixWidgetEngine.EXTRA_WIDGET_ACTION)
+        val targetTabResId = intent.getIntExtra(MiuixWidgetEngine.EXTRA_WIDGET_TARGET_TAB, 0)
+        when (action) {
+            MiuixWidgetEngine.ACTION_OPEN_TAB -> {
+                requestedTabId = when (targetTabResId) {
+                    R.id.nav_details -> "details"
+                    R.id.nav_budget -> "budget"
+                    R.id.nav_assets -> "assets"
+                    R.id.nav_stats -> "stats"
+                    else -> "record"
+                }
+            }
+            MiuixWidgetEngine.ACTION_QUICK_RECORD -> requestedTabId = "record"
+            MiuixWidgetEngine.ACTION_AI_CHAT -> {
+                val screenshotPath = intent.getStringExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH)
+                requestedRoute = TallyRoute.AiChat(screenshotPath)
+            }
+        }
+    }
+}

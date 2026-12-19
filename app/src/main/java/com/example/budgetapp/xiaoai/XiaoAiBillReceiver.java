@@ -820,12 +820,15 @@ public class XiaoAiBillReceiver extends BroadcastReceiver {
                     logTrack(context, "[AI兜底] 未授予悬浮窗权限，回退打开 AI 记账确认页");
                     MAIN_HANDLER.post(() -> {
                         try {
-                            Intent chatIntent = new Intent(context, com.example.budgetapp.ui.AiChatActivity.class);
-                            chatIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                            Intent chatIntent = new Intent(context, com.example.budgetapp.MainActivity.class);
+                            chatIntent.setAction(Intent.ACTION_VIEW);
+                            chatIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                            chatIntent.putExtra(com.example.budgetapp.widget.MiuixWidgetEngine.EXTRA_WIDGET_ACTION,
+                                    com.example.budgetapp.widget.MiuixWidgetEngine.ACTION_AI_CHAT);
                             chatIntent.putExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH, path);
                             context.startActivity(chatIntent);
                         } catch (Throwable t) {
-                            Log.e(TAG, "Failed to open AiChatActivity fallback", t);
+                            Log.e(TAG, "Failed to open AI chat fallback via MainActivity", t);
                         }
                     });
                 }

@@ -125,7 +125,7 @@ public class QuickAddTileService extends TileService {
             params.height = WindowManager.LayoutParams.MATCH_PARENT;
             params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_DIM_BEHIND;
             params.dimAmount = 0.5f;
-            com.example.budgetapp.miuix.MiuixQuickOverlayController.configureLayoutParams(this, params);
+            com.example.budgetapp.service.QuickOverlayShim.configureLayoutParams(this, params);
 
             ContextThemeWrapper themeContext = new ContextThemeWrapper(this, R.style.Theme_BudgetApp);
             LayoutInflater inflater = LayoutInflater.from(themeContext);
@@ -398,7 +398,7 @@ public class QuickAddTileService extends TileService {
                 }
                 try {
                     double finalAmount = Double.parseDouble(amountStr);
-                    String finalNote = com.example.budgetapp.miuix.MiuixQuickOverlayController.formatNoteTimestamp(selectedTime[0]);
+                    String finalNote = com.example.budgetapp.service.QuickOverlayShim.formatNoteTimestamp(selectedTime[0]);
                     String finalRemark = etRemark.getText().toString().trim();
 
                     int checkedId = rgType.getCheckedRadioButtonId();
@@ -458,8 +458,7 @@ public class QuickAddTileService extends TileService {
             });
 
             btnCancel.setOnClickListener(v -> closeWindow(windowManager, floatView));
-            com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(this, floatView);
-            com.example.budgetapp.miuix.MiuixQuickOverlayController.attach(
+            com.example.budgetapp.service.QuickOverlayShim.attach(
                     themeContext,
                     floatView,
                     false,
@@ -485,7 +484,6 @@ public class QuickAddTileService extends TileService {
 
     private void showLocalPhotoDialog(Context context, android.widget.FrameLayout root, PhotoActionResult listener) {
         View dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_photo_action, root, false);
-        com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(context, dialogView);
         
         // 背景遮罩
         View mask = new View(context);
@@ -580,8 +578,6 @@ public class QuickAddTileService extends TileService {
         }
 
         subCatDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        com.example.budgetapp.miuix.MiuixViewStyler.applyHyperOsGlassWindow(context, subCatDialog.getWindow());
-        com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(context, subCatView);
 
         TextView tvTitle = subCatView.findViewById(R.id.tv_title);
         tvTitle.setText(parentCategory + " - 选择细分");
@@ -640,7 +636,6 @@ public class QuickAddTileService extends TileService {
                 });
                 cgSubCategories.addView(chip);
             }
-            com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(context, cgSubCategories);
         }
         btnCancel.setOnClickListener(v -> subCatDialog.dismiss());
         subCatDialog.show();

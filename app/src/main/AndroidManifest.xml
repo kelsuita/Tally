@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- miuix-blur declares minSdk 33; app supports API 26+ with runtime shader fallback guards -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+
     <!-- 允许查询 Shizuku 服务及澎湃小爱/钱包 -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -9,14 +12,12 @@
         <package android:name="com.mipay.wallet" />
     </queries>
 
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -30,10 +31,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BudgetApp">
 
+        <!-- Disable OriginOS forced-dark conversion when providing explicit light/dark themes -->
+        <meta-data
+            android:name="android.vivo_nightmode_support"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
-            android:windowSoftInputMode="adjustPan"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -46,15 +52,27 @@
                     android:scheme="budgetapp"
                     android:host="xiaoai" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="budgetapp"
+                    android:host="join" />
+            </intent-filter>
         </activity>
 
+        <!-- Retained for QuickAddTileService & SelectToSpeakService overlay photo picking -->
         <activity
-            android:name=".ui.AutoTrackLogActivity"
-            android:exported="false" />
+            android:name=".ui.PhotoActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.BudgetApp.Transparent" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.example.budgetapp.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
@@ -69,303 +87,12 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <activity android:name=".ui.PhotoBackupSettingsActivity"
-            android:label="照片备注设置"
-            android:theme="@style/Theme.BudgetApp"/>
-
-        <activity android:name=".ui.ThemeSettingsActivity" />
-
-        <activity
-            android:name=".miuix.MiuixReimburseActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixBigItemEditorActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixTagDetailActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixFinancialReportActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixDuplicateCleanupActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixA11yRuleManagerActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.AiSettingActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.AiCategoryRuleActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.AiPromptEditorActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.AiChatActivity"
-            android:exported="true"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".ui.ImageViewerActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
-
-        <activity android:name=".ui.PhotoActionActivity"
-            android:theme="@style/Theme.BudgetApp.Transparent"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop"/>
-
-        <activity
-            android:name=".ui.AboutActivity"
-            android:label="关于"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.SettingsActivity"
-            android:label="设置"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.WebdavSettingsActivity"
-            android:label="WebDAV备份设置"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.OpenSourceLicenseActivity"
-            android:label="开源许可"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.DonateActivity"
-            android:label="捐赠支持"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.AiGuideActivity"
-            android:label="AI 记账配置指南"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.AiModelManagerActivity"
-            android:label="模型配置管理"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
-            android:name=".ui.VectorLearningActivity"
-            android:label="向量模型学习"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ui.SecuritySettingsActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"/>
-
-        <activity
-            android:name=".ui.AuthActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"/>
-
-        <activity
-            android:name=".ui.BudgetManagementActivity"
-            android:label="预算管理设置"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.CategorySettingsActivity"
-            android:label="分类预设管理"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity android:name=".ui.AssistantManagerActivity" />
-
-        <activity
-            android:name=".KeywordSettingActivity"
-            android:label="关键字设置"
-            android:exported="false"/>
-
-        <activity android:name=".ui.AutoAssetActivity"
-            android:label="资产设置"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.AssetCategorySettingsActivity"
-            android:label="资产分类设置"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity android:name=".ui.DefaultPageActivity"
-            android:label="应用默认页面设置"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.YearCalendarActivity"
-            android:label="年度账单"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity android:name=".ui.UserNoticeActivity" />
-
-        <activity android:name=".ui.PrivacyPolicyActivity" />
-
-        <activity
-            android:name=".ui.BudgetHistoryActivity"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false" />
-
-        <activity
-            android:name=".ui.CurrencySettingsActivity"
-            android:exported="false" />
-
-        <activity
-            android:name=".ui.AutoRenewalActivity"
-            android:label="自动续费提醒设置"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.RecurringTransactionActivity"
-            android:label="周期记账"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".ui.InstallmentDetailActivity"
-            android:label="分期详情"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixDateDetailActivity"
-            android:label="当日账单"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixLedgerManagerActivity"
-            android:label="多账本"
-            android:exported="true"
-            android:theme="@style/Theme.BudgetApp">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="budgetapp"
-                    android:host="join" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".miuix.MiuixAaLedgerActivity"
-            android:label="AA 账本"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixAaExpenseEditorActivity"
-            android:label="记一笔 AA"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixRecordEditorActivity"
-            android:label="记一笔"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixCategoryListActivity"
-            android:label="分类明细"
-            android:exported="false"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixAssetEditorActivity"
-            android:label="编辑资产"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixAssetTransferActivity"
-            android:label="资产转移"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixDebtLentActivity"
-            android:label="负债与借出"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
-        <activity
-            android:name=".miuix.MiuixOnboardingActivity"
-            android:label="欢迎使用柏芸记账"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BudgetApp" />
-
         <service
             android:name=".service.QuickAddTileService"
+            android:exported="true"
             android:icon="@drawable/ic_qs_record"
             android:label="记一笔"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:exported="true">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -374,9 +101,9 @@
         <service
             android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakService"
             android:exported="true"
+            android:foregroundServiceType="dataSync"
             android:label="柏芸记账无障碍记账"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:foregroundServiceType="dataSync">
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
@@ -457,7 +184,6 @@
                 android:resource="@xml/miuix_quick_bar_widget_info" />
         </receiver>
 
-
         <receiver
             android:name=".service.DailyInterestService"
             android:exported="false">
@@ -466,7 +192,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- 澎湃 OS 4 小爱 AI 记账劫持接收器 -->
         <receiver
             android:name=".xiaoai.XiaoAiBillReceiver"
             android:exported="true">
@@ -477,13 +202,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- 仅向超级小爱 Hook 暴露开关状态的只读配置 Provider -->
         <provider
             android:name=".xiaoai.XiaoAiConfigProvider"
-            android:authorities="com.example.budgetapp.xiaoai.config"
+            android:authorities="${applicationId}.xiaoai.config"
             android:exported="true" />
 
-        <!-- LSPosed / Xposed 模块声明（仅用于小米澎湃 OS 4 小爱 AI 记账劫持） -->
         <meta-data
             android:name="xposedmodule"
             android:value="true" />
@@ -496,15 +219,6 @@
         <meta-data
             android:name="xposedscope"
             android:resource="@array/xposed_scope" />
-<!--        <service android:name=".service.NotificationMonitorService"-->
-<!--            android:label="退款通知监听"-->
-<!--            android:exported="true"-->
-<!--            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">-->
-<!--            <intent-filter>-->
-<!--                <action android:name="android.service.notification.NotificationListenerService" />-->
-<!--            </intent-filter>-->
-<!--        </service>-->
-
     </application>
 
 </manifest>

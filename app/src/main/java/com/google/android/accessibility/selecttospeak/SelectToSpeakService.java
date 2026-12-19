@@ -134,10 +134,10 @@ public class SelectToSpeakService extends AccessibilityService {
                 // ======= 全局无差别节点树日志捕获 & 结构化节点快照 =======
                 boolean isLogCaptureOn = logCaptureEnabled
                         && packageName != null && !packageName.isEmpty()
-                        && !packageName.equals("com.example.budgetapp");
+                        && !packageName.equals(getPackageName());
                 boolean hasRuleForPkg = assistantEnabled
                         && packageName != null && !packageName.isEmpty()
-                        && !packageName.equals("com.example.budgetapp")
+                        && !packageName.equals(getPackageName())
                         && com.example.budgetapp.a11y.A11yRuleRepository.isRuleEngineEnabled(SelectToSpeakService.this)
                         && com.example.budgetapp.a11y.A11yRuleRepository.hasEnabledRuleForPackage(SelectToSpeakService.this, packageName);
 
@@ -440,7 +440,7 @@ public class SelectToSpeakService extends AccessibilityService {
         String packageName = event.getPackageName().toString();
 
         // 1. 自己的应用包名始终跳过（防止在自己 App 内无限循环或套娃）
-        if ("com.example.budgetapp".equals(packageName)) {
+        if (getPackageName().equals(packageName)) {
             return;
         }
 
@@ -771,7 +771,7 @@ public class SelectToSpeakService extends AccessibilityService {
             params.height = WindowManager.LayoutParams.MATCH_PARENT;
             params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_DIM_BEHIND;
             params.dimAmount = 0.5f;
-            com.example.budgetapp.miuix.MiuixQuickOverlayController.configureLayoutParams(this, params);
+            com.example.budgetapp.service.QuickOverlayShim.configureLayoutParams(this, params);
 
             ContextThemeWrapper themeContext = new ContextThemeWrapper(this, R.style.Theme_BudgetApp);
             LayoutInflater inflater = LayoutInflater.from(themeContext);
@@ -1042,7 +1042,7 @@ public class SelectToSpeakService extends AccessibilityService {
             btnSave.setOnClickListener(v -> {
                 try {
                     double finalAmountValue = Double.parseDouble(etAmount.getText().toString());
-                    String finalNoteText = com.example.budgetapp.miuix.MiuixQuickOverlayController.formatNoteTimestamp(selectedTime[0]);
+                    String finalNoteText = com.example.budgetapp.service.QuickOverlayShim.formatNoteTimestamp(selectedTime[0]);
                     String finalRemarkText = etRemark.getText().toString().trim();
 
                     int checkedId = rgType.getCheckedRadioButtonId();
@@ -1093,8 +1093,7 @@ public class SelectToSpeakService extends AccessibilityService {
             });
 
             btnCancel.setOnClickListener(v -> closeWindow(windowManager, floatView));
-            com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(this, floatView);
-            com.example.budgetapp.miuix.MiuixQuickOverlayController.attach(
+            com.example.budgetapp.service.QuickOverlayShim.attach(
                     themeContext,
                     floatView,
                     true,
@@ -1279,8 +1278,6 @@ public class SelectToSpeakService extends AccessibilityService {
             subCatDialog.getWindow().setType(WindowManager.LayoutParams.TYPE_PHONE);
         }
         subCatDialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        com.example.budgetapp.miuix.MiuixViewStyler.applyHyperOsGlassWindow(context, subCatDialog.getWindow());
-        com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(context, subCatView);
         TextView tvTitle = subCatView.findViewById(R.id.tv_title);
         tvTitle.setText(parentCategory + " - 选择细分");
         ChipGroup cgSubCategories = subCatView.findViewById(R.id.cg_sub_categories);
@@ -1327,7 +1324,6 @@ public class SelectToSpeakService extends AccessibilityService {
                 });
                 cgSubCategories.addView(chip);
             }
-            com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(context, cgSubCategories);
         }
         btnCancel.setOnClickListener(v -> subCatDialog.dismiss());
         subCatDialog.show();

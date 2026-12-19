@@ -1,17 +1,13 @@
 package com.example.budgetapp;
 
-import android.app.Activity;
 import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.os.Bundle;
 
 import com.example.budgetapp.service.AccessibilityGuardWorker;
-import com.example.budgetapp.ui.AuthActivity;
 import com.example.budgetapp.util.ShizukuManager;
 
 import rikka.shizuku.Shizuku;
@@ -19,10 +15,9 @@ import rikka.shizuku.Shizuku;
 public class MyApplication extends Application {
 
     // 全局静态变量，记录当前是否已经解锁过
-    public static boolean isUnlocked = false;
+    public static volatile boolean isUnlocked = false;
 
     private final Shizuku.OnBinderReceivedListener binderReceivedListener = () -> {
-        // Shizuku Binder 连接成功，如果已有权限则立即做一次自愈加固
         if (ShizukuManager.hasShizukuPermission()) {
             ShizukuManager.grantBackgroundKeepAlive(this);
             if (!ShizukuManager.isAccessibilityRunning(this)) {
@@ -42,9 +37,8 @@ public class MyApplication extends Application {
     public void onCreate() {
         super.onCreate();
 
-        // 0. 启动全局应用日志采集与崩溃捕获（零侵入收集本进程 Logcat 与未捕获异常）
+        // 0. 启动全局应用日志采集与崩溃捕获
         com.example.budgetapp.util.AutoTrackLogManager.init(this);
-        // 统一强制切换至 Miuix 主题（兼容旧版本升级迁移）
         com.example.budgetapp.util.ThemeConfig.ensureMiuixMode(this);
 
         // 1. 注册 Shizuku 事件监听
@@ -54,7 +48,7 @@ public class MyApplication extends Application {
         // 2. 启动守护 Worker
         AccessibilityGuardWorker.startPeriodicWork(this);
 
-        // 3. 【向量分类】模型预热 + 消费上次遗留的学习队列（失败静默，不影响启动）
+        // 3. 向量分类模型预热 + 消费上次遗留的学习队列
         try {
             if (com.example.budgetapp.vector.VectorConfig.isEnabled(this)) {
                 com.example.budgetapp.vector.BgeEmbedder.get(this).warmUpAsync();
@@ -63,7 +57,7 @@ public class MyApplication extends Application {
         } catch (Throwable ignored) {
         }
 
-        // 1. 监听系统锁屏广播（一旦屏幕熄灭，就将状态改为未解锁）
+        // 监听系统锁屏广播（息屏时重置解锁状态，由 MainActivity Compose AppLockOverlay 统一拦截）
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         registerReceiver(new BroadcastReceiver() {
             @Override
@@ -74,50 +68,12 @@ public class MyApplication extends Application {
             }
         }, filter);
 
-        // 2. 全局监听所有页面的生命周期，自动拦截未解锁状态
-        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
-            @Override
-            public void onActivityCreated(Activity activity, Bundle savedInstanceState) {}
-            @Override
-            public void onActivityStarted(Activity activity) {
-                try {
-                    com.example.budgetapp.miuix.MiuixViewStyler.applyToActivity(activity);
-                } catch (Throwable ignored) {
-                }
-            }
-
-            @Override
-            public void onActivityResumed(Activity activity) {
-                // 如果当前进入的页面不是验证页本身，检查是否需要拦截
-                if (!(activity instanceof AuthActivity)) {
-                    SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
-                    String pwd = prefs.getString("app_password", "");
-                    
-                    // 如果用户设置了密码，且当前状态是“未解锁”
-                    if (!pwd.isEmpty() && !isUnlocked) {
-                        Intent intent = new Intent(activity, AuthActivity.class);
-                        // 去除跳转动画，让遮挡更自然
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION); 
-                        activity.startActivity(intent);
-                    }
-                }
-            }
-
-            @Override
-            public void onActivityPaused(Activity activity) {}
-            @Override
-            public void onActivityStopped(Activity activity) {}
-            @Override
-            public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}
-            @Override
-            public void onActivityDestroyed(Activity activity) {}
-        });
-    
         // 检查是否有活期理财资产，自动安排每日计息闹钟
         com.example.budgetapp.database.AppDatabase.databaseWriteExecutor.execute(() -> {
             try {
                 java.util.List<com.example.budgetapp.database.AssetAccount> deposits =
-                        com.example.budgetapp.database.AppDatabase.getDatabase(this).assetAccountDao().getCurrentDepositAssetsSync();
+                        com.example.budgetapp.database.AppDatabase.getDatabase(this)
+                                .assetAccountDao().getCurrentDepositAssetsSync();
                 if (deposits != null && !deposits.isEmpty()) {
                     for (com.example.budgetapp.database.AssetAccount a : deposits) {
                         if (a.interestRate > 0) {
@@ -130,14 +86,9 @@ public class MyApplication extends Application {
             }
         });
 
-        // 【周期记账】初始化WorkManager定时任务
-         scheduleRecurringTransactionWorker();
+        // 初始化周期记账 WorkManager 定时任务
+        scheduleRecurringTransactionWorker();
     }
-
-    /**
-     * 初始化周期记账后台任务
-     * 需要先在 build.gradle 添加 WorkManager 依赖
-     */
 
     private void scheduleRecurringTransactionWorker() {
         try {
@@ -148,7 +99,7 @@ public class MyApplication extends Application {
             androidx.work.PeriodicWorkRequest workRequest =
                     new androidx.work.PeriodicWorkRequest.Builder(
                             com.example.budgetapp.service.RecurringTransactionWorker.class,
-                            1, java.util.concurrent.TimeUnit.HOURS) // 每小时检查一次
+                            1, java.util.concurrent.TimeUnit.HOURS)
                             .setConstraints(constraints)
                             .build();
 
@@ -161,5 +112,4 @@ public class MyApplication extends Application {
             e.printStackTrace();
         }
     }
-
 }

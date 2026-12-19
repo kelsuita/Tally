@@ -101,7 +101,7 @@ public class ShizukuManager {
         if (enabledServices != null) {
             for (AccessibilityServiceInfo service : enabledServices) {
                 if (service.getId().contains("SelectToSpeakService") ||
-                        service.getId().contains("com.example.budgetapp")) {
+                        service.getId().contains(context.getPackageName())) {
                     return true;
                 }
             }

@@ -145,7 +145,7 @@ public final class LedgerSpinnerHelper {
                         int colorRes = isSelected
                                 ? com.example.budgetapp.R.color.app_blue
                                 : com.example.budgetapp.R.color.text_primary;
-                        tv.setTextColor(com.example.budgetapp.miuix.MiuixViewStyler.resolveColor(getContext(), colorRes));
+                        tv.setTextColor(androidx.core.content.ContextCompat.getColor(getContext(), colorRes));
                         tv.setTypeface(null, isSelected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
                     }
                     return v;
@@ -245,7 +245,7 @@ public final class LedgerSpinnerHelper {
         }
         int index = parent.indexOfChild(anchorView);
         parent.addView(spLedger, Math.max(0, index), lp);
-        com.example.budgetapp.miuix.MiuixViewStyler.styleSpinner(themeCtx, spLedger);
+        // Spinner styling handled by system theme for overlay window
 
         Binding binding = new Binding(spLedger, LedgerManager.DEFAULT_LEDGER_ID);
         Handler mainHandler = new Handler(Looper.getMainLooper());

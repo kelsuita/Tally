@@ -26,12 +26,6 @@ import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.database.BigItem
 import com.example.budgetapp.database.RenewalItem
 import com.example.budgetapp.database.Transaction
-import com.example.budgetapp.miuix.MiuixFinancialReportActivity
-import com.example.budgetapp.miuix.MiuixRecordEditorActivity
-import com.example.budgetapp.miuix.MiuixReimburseActivity
-import com.example.budgetapp.miuix.MiuixWallpaperGlass
-import com.example.budgetapp.ui.AiChatActivity
-import com.example.budgetapp.ui.AutoRenewalActivity
 import com.example.budgetapp.util.AssistantConfig
 import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.util.CreditCardBillingHelper
@@ -416,93 +410,11 @@ object MiuixWidgetEngine {
     }
 
     /**
-     * 若用户在 App 内开启了自定义背景，生成真高斯模糊圆角玻璃底图贴在小组件底层；
-     * 否则自动回退到半透明毛玻璃背景 drawable。
+     * 桌面小组件统一使用 Miuix 磨砂背景 drawable（自定义壁纸玻璃底图已移除）。
      */
     fun applyFrostedBackdrop(context: Context, views: RemoteViews, shape: BackdropShape) {
-        val blurBmp = renderFrostedWidgetBackdrop(context, shape)
-        if (blurBmp != null) {
-            views.setViewVisibility(R.id.iv_widget_blur_bg, View.VISIBLE)
-            views.setImageViewBitmap(R.id.iv_widget_blur_bg, blurBmp)
-            views.setInt(R.id.layout_widget_content, "setBackgroundResource", 0)
-        } else {
-            views.setViewVisibility(R.id.iv_widget_blur_bg, View.GONE)
-            views.setInt(R.id.layout_widget_content, "setBackgroundResource", R.drawable.bg_miuix_widget_card)
-        }
-    }
-
-    private fun renderFrostedWidgetBackdrop(context: Context, shape: BackdropShape): Bitmap? {
-        if (!ThemeConfig.isMiuixCustomBgActive(context)) return null
-        val src = MiuixWallpaperGlass.getBlurredWallpaper(context) ?: return null
-        if (src.isRecycled || src.width <= 0 || src.height <= 0) return null
-
-        val outW = shape.widthPx
-        val outH = shape.heightPx
-        val radius = shape.radiusPx
-        val isDark = isDarkMode(context)
-
-        return try {
-            val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val destRectF = RectF(0f, 0f, outW.toFloat(), outH.toFloat())
-            val clipPath = Path().apply {
-                addRoundRect(destRectF, radius, radius, Path.Direction.CW)
-            }
-
-            canvas.save()
-            canvas.clipPath(clipPath)
-
-            // 1. Center-crop 真高斯模糊壁纸
-            val srcAspect = src.width.toFloat() / src.height.toFloat()
-            val dstAspect = outW.toFloat() / outH.toFloat()
-            val srcRect = if (srcAspect > dstAspect) {
-                val cropW = (src.height * dstAspect).toInt().coerceIn(1, src.width)
-                val left = (src.width - cropW) / 2
-                Rect(left, 0, left + cropW, src.height)
-            } else {
-                val cropH = (src.width / dstAspect).toInt().coerceIn(1, src.height)
-                val top = (src.height - cropH) / 2
-                Rect(0, top, src.width, top + cropH)
-            }
-            val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            canvas.drawBitmap(src, srcRect, destRectF, imgPaint)
-
-            // 2. 叠加 Miuix 柔和磨砂玻璃罩层（保证文字在任意自定义图片上都有清晰对比度）
-            val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, outW.toFloat(), outH.toFloat(),
-                    if (isDark) 0x6E161B26 else 0x80F8FAFF.toInt(),
-                    if (isDark) 0x8810141E.toInt() else 0x68EDF2FC,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRect(destRectF, veilPaint)
-
-            // 3. 顶部微弱液态玻璃反光层
-            val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, 0f, 0f, outH * 0.45f,
-                    if (isDark) 0x24FFFFFF else 0x45FFFFFF,
-                    0x00FFFFFF,
-                    Shader.TileMode.CLAMP
-                )
-            }
-            canvas.drawRect(destRectF, sheenPaint)
-            canvas.restore()
-
-            // 4. 外圈 1.5px 镜面高光描边
-            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 2f
-                color = if (isDark) 0x42FFFFFF else 0xB8FFFFFF.toInt()
-            }
-            val rimRect = RectF(1f, 1f, outW - 1f, outH - 1f)
-            canvas.drawRoundRect(rimRect, radius - 1f, radius - 1f, rimPaint)
-
-            out
-        } catch (_: Throwable) {
-            null
-        }
+        views.setViewVisibility(R.id.iv_widget_blur_bg, View.GONE)
+        views.setInt(R.id.layout_widget_content, "setBackgroundResource", R.drawable.bg_miuix_widget_card)
     }
 
     // ================= Canvas 高清矢量绘图 =================

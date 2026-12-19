@@ -144,7 +144,7 @@ public class CurrencyUtils {
         });
         rv.setAdapter(adapter);
 
-        com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(context, dialogView);
+        // 使用系统默认弹窗样式，等待后续纯 Compose 货币选择弹窗替换
         dialog.show();
 
     }

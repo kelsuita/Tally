@@ -19,7 +19,7 @@ public final class XiaoAiHookConfig {
     private static final String KEY_FALLBACK_AI_SILENT = "xiaoai_fallback_ai_silent";
 
     // 跨进程配置与截图传输 Provider
-    public static final String CONFIG_PROVIDER_AUTHORITY = "com.example.budgetapp.xiaoai.config";
+    public static final String CONFIG_PROVIDER_AUTHORITY = com.example.budgetapp.BuildConfig.APPLICATION_ID + ".xiaoai.config";
     public static final String CONFIG_METHOD_GET = "getConfig";
     public static final String CONFIG_METHOD_SAVE_SCREENSHOT = "saveScreenshot";
     public static final String CONFIG_KEY_ENABLED = "enabled";
@@ -45,7 +45,7 @@ public final class XiaoAiHookConfig {
     public static final String EXTRA_SCREENSHOT_PATH = "screenshot_path";
     public static final String EXTRA_SOURCE_AUTO_BOOKKEEPING = "is_auto_bookkeeping";
 
-    public static final String TARGET_BUDGET_PKG = "com.example.budgetapp";
+    public static final String TARGET_BUDGET_PKG = com.example.budgetapp.BuildConfig.APPLICATION_ID;
     public static final String TARGET_VOICEASSIST_PKG = "com.miui.voiceassist";
     public static final String TARGET_WALLET_PKG = "com.mipay.wallet";
 

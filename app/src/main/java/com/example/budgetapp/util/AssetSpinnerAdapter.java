@@ -50,7 +50,7 @@ public class AssetSpinnerAdapter extends ArrayAdapter<AssetAccount> {
      */
     public static void limitDropDownHeight(Spinner spinner) {
         if (spinner == null) return;
-        com.example.budgetapp.miuix.MiuixDropdownPopupHelper.attach(spinner);
+        // 系统悬浮窗保留原生 Spinner 行为，待后续纯 Compose 悬浮窗替换
     }
 
     private static void showCustomDropdown(Spinner spinner, int maxHeightPx) {
@@ -68,13 +68,7 @@ public class AssetSpinnerAdapter extends ArrayAdapter<AssetAccount> {
         }
 
         popupWindow.setModal(true);
-        android.graphics.drawable.Drawable miuixBg =
-                com.example.budgetapp.miuix.MiuixViewStyler.createDropdownPopupBackground(spinner.getContext());
-        if (miuixBg != null) {
-            popupWindow.setBackgroundDrawable(miuixBg);
-        } else {
-            popupWindow.setBackgroundDrawable(ContextCompat.getDrawable(spinner.getContext(), R.drawable.bg_input_field));
-        }
+        popupWindow.setBackgroundDrawable(ContextCompat.getDrawable(spinner.getContext(), R.drawable.bg_input_field));
         popupWindow.setOnItemClickListener((parent, view, position, id) -> {
             spinner.setSelection(position);
             popupWindow.dismiss();
@@ -167,7 +161,7 @@ public class AssetSpinnerAdapter extends ArrayAdapter<AssetAccount> {
             }
         } else {
             try {
-                tv.setTextColor(com.example.budgetapp.miuix.MiuixViewStyler.resolveColor(context, R.color.text_primary));
+                tv.setTextColor(ContextCompat.getColor(context, R.color.text_primary));
             } catch (Exception e) {
                 tv.setTextColor(Color.BLACK);
             }

@@ -118,7 +118,7 @@ public final class FloatingConfirmWindowHelper {
             params.height = WindowManager.LayoutParams.MATCH_PARENT;
             params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_DIM_BEHIND;
             params.dimAmount = 0.5f;
-            com.example.budgetapp.miuix.MiuixQuickOverlayController.configureLayoutParams(appCtx, params);
+            com.example.budgetapp.service.QuickOverlayShim.configureLayoutParams(appCtx, params);
 
             ContextThemeWrapper themeCtx = new ContextThemeWrapper(appCtx, R.style.Theme_BudgetApp);
             View floatView = LayoutInflater.from(themeCtx).inflate(R.layout.window_confirm_transaction, null);
@@ -420,7 +420,7 @@ public final class FloatingConfirmWindowHelper {
                 String finalSymbol = (isCurrencyEnabled && btnCurrency != null)
                         ? btnCurrency.getText().toString()
                         : "¥";
-                String finalNote = com.example.budgetapp.miuix.MiuixQuickOverlayController.formatNoteTimestamp(selectedTime[0]);
+                String finalNote = com.example.budgetapp.service.QuickOverlayShim.formatNoteTimestamp(selectedTime[0]);
                 String finalRemark = etRemark != null ? etRemark.getText().toString().trim() : "";
                 final long finalTxTime = selectedTime[0];
                 String finalSub = selectedSubCategory[0] != null ? selectedSubCategory[0] : "";
@@ -502,8 +502,7 @@ public final class FloatingConfirmWindowHelper {
             });
 
             try {
-                com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(themeCtx, floatView);
-                com.example.budgetapp.miuix.MiuixQuickOverlayController.attach(
+                com.example.budgetapp.service.QuickOverlayShim.attach(
                         themeCtx,
                         floatView,
                         true,
@@ -548,9 +547,7 @@ public final class FloatingConfirmWindowHelper {
             dialog.getWindow().setType(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     : WindowManager.LayoutParams.TYPE_PHONE);
-            com.example.budgetapp.miuix.MiuixViewStyler.applyHyperOsGlassWindow(themeCtx, dialog.getWindow());
         }
-        com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(themeCtx, dialogView);
 
         TextView tvTitle = dialogView.findViewById(R.id.tv_title);
         ChipGroup cg = dialogView.findViewById(R.id.cg_sub_categories);
@@ -595,7 +592,6 @@ public final class FloatingConfirmWindowHelper {
                 });
                 cg.addView(chip);
             }
-            com.example.budgetapp.miuix.MiuixViewStyler.applyToViewTree(themeCtx, cg);
         }
         btnCancel.setOnClickListener(v -> dialog.dismiss());
         dialog.show();

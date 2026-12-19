@@ -272,7 +272,7 @@ public class AutoTrackLogManager {
         // 避免自身日志写入产生回环
         if ("AutoTrackLogManager".equals(tag)) return;
 
-        String pkg = appContext != null ? appContext.getPackageName() : "com.example.budgetapp";
+        String pkg = appContext != null ? appContext.getPackageName() : com.example.budgetapp.BuildConfig.APPLICATION_ID;
         String module = inferModuleFromPackageOrTag(pkg, tag, msg);
         addEntryInternal(new LogEntry(time, pkg, msg, normalizeLevel(level), module, tag), false);
     }
@@ -335,7 +335,7 @@ public class AutoTrackLogManager {
             return MODULE_A11Y;
         }
         // 非本应用包名通常来自无障碍界面抓取
-        if (packageName != null && !packageName.isEmpty() && !"com.example.budgetapp".equals(packageName)) {
+        if (packageName != null && !packageName.isEmpty() && !com.example.budgetapp.BuildConfig.APPLICATION_ID.equals(packageName)) {
             return MODULE_A11Y;
         }
         return MODULE_OTHER;
@@ -490,7 +490,7 @@ public class AutoTrackLogManager {
 
     /** 主动写入带级别与模块的应用日志 */
     public static void addAppLog(String level, String module, String tag, String message) {
-        String pkg = appContext != null ? appContext.getPackageName() : "com.example.budgetapp";
+        String pkg = appContext != null ? appContext.getPackageName() : com.example.budgetapp.BuildConfig.APPLICATION_ID;
         String now = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.getDefault()).format(new Date());
         addEntryInternal(new LogEntry(now, pkg, message, level, module, tag), false);
     }
