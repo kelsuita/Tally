@@ -78,6 +78,7 @@ private val THIRD_PARTY_SOURCES = listOf(
     "FEIYA" to "斐芽记账",
     "KAPI" to "卡皮记账",
     "XIAOQING" to "小青记账",
+    "XIAOXING" to "小星记账",
     "VERIFIN" to "Verifin",
 )
 
@@ -336,6 +337,7 @@ fun BackupSyncScreen(
                             "FEIYA" -> BackupManager.importFromFeiya(context, uri, assets)
                             "KAPI" -> BackupManager.importFromKapi(context, uri, assets)
                             "XIAOQING" -> BackupManager.importFromXiaoqing(context, uri, assets)
+                            "XIAOXING" -> BackupManager.importFromXiaoxing(context, uri, assets)
                             else -> BackupManager.importFromVerifin(context, uri, assets)
                         }
                         persistBackupData(data, replaceAll = false)
@@ -631,7 +633,7 @@ fun BackupSyncScreen(
                 ArrowPreference(
                     title = "导入第三方账单",
                     modifier = Modifier.preferenceFlashTarget("导入第三方账单"),
-                    summary = "支持微信、支付宝、一木、蜜蜂、小米、斐芽、卡皮等",
+                    summary = "支持微信、支付宝、一木、蜜蜂、小米、斐芽、卡皮、小星等",
                     enabled = !isBusy,
                     onClick = { showImportPicker = true },
                 )

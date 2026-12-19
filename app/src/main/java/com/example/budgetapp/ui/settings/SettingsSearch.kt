@@ -348,7 +348,7 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
     entry(SettingsSearchGroup.Backup, "导出本地备份（ZIP）", TallyRoute.BackupSync, section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "从 ZIP 备份恢复", TallyRoute.BackupSync, section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "导出 Excel / CSV 账单", TallyRoute.BackupSync, section = "本地备份与导出")
-    entry(SettingsSearchGroup.Backup, "导入第三方账单", TallyRoute.BackupSync, summary = "微信/支付宝/一木/蜜蜂/小米等", section = "本地备份与导出")
+    entry(SettingsSearchGroup.Backup, "导入第三方账单", TallyRoute.BackupSync, summary = "微信/支付宝/一木/蜜蜂/小米/小星等", section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "导出分类预设 JSON", TallyRoute.BackupSync, summary = "备份或分享收支分类与二级分类", section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "导入分类预设 JSON", TallyRoute.BackupSync, summary = "从 JSON 恢复分类预设", section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "导入外部 JSON（钱迹）", TallyRoute.BackupSync, summary = "从钱迹 JSON 导入账单", section = "本地备份与导出")

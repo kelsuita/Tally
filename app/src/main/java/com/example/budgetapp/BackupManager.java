@@ -14,6 +14,7 @@ import com.example.budgetapp.database.Transaction;
 import com.example.budgetapp.util.AssistantConfig;
 import com.example.budgetapp.util.AutoAssetManager;
 import com.example.budgetapp.util.CategoryManager;
+import com.example.budgetapp.util.XiaoxingImportParser;
 import com.google.gson.Gson;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -498,6 +499,47 @@ public class BackupManager {
         result.incomeCategories = incCats;
         result.subCategoryMap = subCatMap;
         return result;
+    }
+
+    // ============================================================================================
+    // 小星记账账单导入 (支持 xls 多工作表：支出/收入/转账/借贷/应付款/应收款)
+    // ============================================================================================
+    public static BackupData importFromXiaoxing(Context context, Uri uri, List<AssetAccount> allAssets) throws Exception {
+        List<String> expCats = new ArrayList<>(CategoryManager.getExpenseCategories(context));
+        List<String> incCats = new ArrayList<>(CategoryManager.getIncomeCategories(context));
+        Map<String, List<String>> subCatMap = new HashMap<>();
+
+        for (String cat : expCats) {
+            List<String> subs = CategoryManager.getSubCategories(context, cat);
+            subCatMap.put(cat, subs != null ? new ArrayList<>(subs) : new ArrayList<>());
+        }
+        for (String cat : incCats) {
+            if (!subCatMap.containsKey(cat)) {
+                List<String> subs = CategoryManager.getSubCategories(context, cat);
+                subCatMap.put(cat, subs != null ? new ArrayList<>(subs) : new ArrayList<>());
+            }
+        }
+
+        InputStream inputStream = context.getContentResolver().openInputStream(uri);
+        if (inputStream == null) {
+            throw new Exception("无法打开所选文件");
+        }
+
+        BackupData data;
+        try (InputStream is = inputStream; Workbook workbook = WorkbookFactory.create(is)) {
+            data = XiaoxingImportParser.parse(workbook, expCats, incCats, subCatMap, allAssets);
+        }
+
+        if (data.records == null || data.records.isEmpty()) {
+            throw new Exception("未找到可导入的小星记账账单");
+        }
+
+        long defaultLedgerId = com.example.budgetapp.util.LedgerManager.getDefaultLedgerIdSync(context);
+        if (defaultLedgerId <= 0L) defaultLedgerId = com.example.budgetapp.util.LedgerManager.DEFAULT_LEDGER_ID;
+        for (Transaction t : data.records) {
+            t.ledgerId = defaultLedgerId;
+        }
+        return data;
     }
 
     // ============================================================================================
