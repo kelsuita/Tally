@@ -633,7 +633,7 @@ fun BackupSyncScreen(
                 ArrowPreference(
                     title = "导入第三方账单",
                     modifier = Modifier.preferenceFlashTarget("导入第三方账单"),
-                    summary = "支持微信、支付宝、一木、蜜蜂、小米、斐芽、卡皮、小星等",
+                    summary = "支持微信、支付宝、一木、蜜蜂、小米、斐芽、卡皮、小星（.xls / .lch）等",
                     enabled = !isBusy,
                     onClick = { showImportPicker = true },
                 )

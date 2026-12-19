@@ -136,6 +136,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("org.apache.poi:poi-ooxml:5.2.3")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("cn.6tail:lunar:1.3.15")
     implementation("com.google.mlkit:text-recognition-chinese:16.0.0")

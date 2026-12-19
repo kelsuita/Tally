@@ -15,8 +15,11 @@ import com.example.budgetapp.util.AssistantConfig;
 import com.example.budgetapp.util.AutoAssetManager;
 import com.example.budgetapp.util.CategoryManager;
 import com.example.budgetapp.util.XiaoxingImportParser;
+import com.example.budgetapp.util.XiaoxingLchImporter;
 import com.google.gson.Gson;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -525,9 +528,22 @@ public class BackupManager {
             throw new Exception("无法打开所选文件");
         }
 
+        byte[] fileBytes;
+        try (InputStream is = inputStream) {
+            fileBytes = readAllBytes(is);
+        }
+        if (fileBytes.length == 0) {
+            throw new Exception("所选文件为空");
+        }
+
         BackupData data;
-        try (InputStream is = inputStream; Workbook workbook = WorkbookFactory.create(is)) {
-            data = XiaoxingImportParser.parse(workbook, expCats, incCats, subCatMap, allAssets);
+        if (isXiaoxingLchFile(context, uri, fileBytes)) {
+            data = XiaoxingLchImporter.importFromLch(fileBytes, expCats, incCats, subCatMap, allAssets);
+        } else {
+            try (InputStream is = new ByteArrayInputStream(fileBytes);
+                 Workbook workbook = WorkbookFactory.create(is)) {
+                data = XiaoxingImportParser.parse(workbook, expCats, incCats, subCatMap, allAssets);
+            }
         }
 
         if (data.records == null || data.records.isEmpty()) {
@@ -540,6 +556,37 @@ public class BackupManager {
             t.ledgerId = defaultLedgerId;
         }
         return data;
+    }
+
+    private static boolean isXiaoxingLchFile(Context context, Uri uri, byte[] bytes) {
+        String displayName = "";
+        try (android.database.Cursor cursor = context.getContentResolver().query(
+                uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) displayName = cursor.getString(idx);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (displayName != null) {
+            String lower = displayName.trim().toLowerCase(Locale.ROOT);
+            if (lower.endsWith(".lch")) return true;
+            if (lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv")) return false;
+        }
+        // .lch 是 ZIP（PK\x03\x04）；小星导出的 .xls 是 OLE2（D0 CF 11 E0）。
+        return bytes.length >= 4
+                && bytes[0] == 0x50 && bytes[1] == 0x4B
+                && bytes[2] == 0x03 && bytes[3] == 0x04;
+    }
+
+    private static byte[] readAllBytes(InputStream inputStream) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[16 * 1024];
+        int read;
+        while ((read = inputStream.read(buffer)) != -1) {
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 
     // ============================================================================================
