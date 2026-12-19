@@ -10,14 +10,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
+import com.example.budgetapp.ui.appearance.AppFonts
 import com.example.budgetapp.ui.appearance.KEY_COLOR_VALUES
 import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.appearance.normalizeUiScale
@@ -31,6 +35,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
@@ -121,6 +126,28 @@ internal fun monetSeedColor(context: Context): Color? {
 
 internal fun isWallpaperPaletteAvailable(context: Context): Boolean = monetSeedColor(context) != null
 
+/** 将自定义字体应用到 Miuix 全部或指定分组的 TextStyles（对齐星愿 withFontFamily）。 */
+internal fun TextStyles.withFontFamily(family: FontFamily, scope: Int): TextStyles {
+    val applyTitle = scope == AppFonts.SCOPE_ALL || scope == AppFonts.SCOPE_TITLE
+    val applyBody = scope == AppFonts.SCOPE_ALL || scope == AppFonts.SCOPE_BODY
+    return copy(
+        main = if (applyBody) main.copy(fontFamily = family) else main,
+        paragraph = if (applyBody) paragraph.copy(fontFamily = family) else paragraph,
+        body1 = if (applyBody) body1.copy(fontFamily = family) else body1,
+        body2 = if (applyBody) body2.copy(fontFamily = family) else body2,
+        button = if (applyBody) button.copy(fontFamily = family) else button,
+        footnote1 = if (applyBody) footnote1.copy(fontFamily = family) else footnote1,
+        footnote2 = if (applyBody) footnote2.copy(fontFamily = family) else footnote2,
+        headline1 = if (applyTitle) headline1.copy(fontFamily = family) else headline1,
+        headline2 = if (applyTitle) headline2.copy(fontFamily = family) else headline2,
+        subtitle = if (applyTitle) subtitle.copy(fontFamily = family) else subtitle,
+        title1 = if (applyTitle) title1.copy(fontFamily = family) else title1,
+        title2 = if (applyTitle) title2.copy(fontFamily = family) else title2,
+        title3 = if (applyTitle) title3.copy(fontFamily = family) else title3,
+        title4 = if (applyTitle) title4.copy(fontFamily = family) else title4,
+    )
+}
+
 @Composable
 fun TallyTheme(
     appearance: TallyAppearance,
@@ -200,7 +227,17 @@ fun TallyTheme(
         Density(density = baseDensity.density * scale, fontScale = baseDensity.fontScale)
     }
 
-    MiuixTheme(controller = controller) {
+    val fontRevision by AppFonts.revision.collectAsState()
+    val chosenFont = remember(context, appearance.fontChoice, appearance.fontWeight, fontRevision) {
+        if (appearance.fontChoice == AppFonts.FOLLOW_SYSTEM) null
+        else AppFonts.load(context, appearance.fontChoice, appearance.fontWeight)
+    }
+    val baseStyles = MiuixTheme.textStyles
+    val appStyles = remember(chosenFont, appearance.fontScope, baseStyles) {
+        if (chosenFont != null) baseStyles.withFontFamily(chosenFont, appearance.fontScope) else baseStyles
+    }
+
+    MiuixTheme(controller = controller, textStyles = appStyles) {
         val pageBackground = if (isDark && appearance.pureBlackDark) {
             Color.Black
         } else {

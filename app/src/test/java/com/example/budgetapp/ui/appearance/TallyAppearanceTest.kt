@@ -38,6 +38,9 @@ class TallyAppearanceTest {
             pagerInterceptionMode = -1,
             liquidBarBlurRadius = Float.NaN,
             uiScale = 5f,
+            fontChoice = 99,
+            fontScope = -5,
+            fontWeight = 5000,
         )
         val normalized = raw.normalized()
         assertEquals(2, normalized.themeMode)
@@ -48,6 +51,9 @@ class TallyAppearanceTest {
         assertEquals(0, normalized.pagerInterceptionMode)
         assertEquals(LIQUID_BLUR_DEFAULT, normalized.liquidBarBlurRadius, 0.0001f)
         assertEquals(UI_SCALE_MAX, normalized.uiScale, 0.0001f)
+        assertEquals(AppFonts.CUSTOM, normalized.fontChoice)
+        assertEquals(AppFonts.SCOPE_ALL, normalized.fontScope)
+        assertEquals(AppFonts.MAX_WEIGHT, normalized.fontWeight)
     }
 
     @Test
@@ -83,6 +89,11 @@ class TallyAppearanceTest {
             swipeBackEnabled = false,
             pagerInterceptionMode = 0,
             uiScale = 0.9f,
+            fontChoice = AppFonts.DOWNLOADED_SERIF,
+            fontScope = AppFonts.SCOPE_TITLE,
+            fontWeight = 700,
+            predictiveBackEnabled = false,
+            predictiveBackFix = true,
         )
         val encoded = TallyAppearanceStore.encodeJson(original)
         val decoded = TallyAppearanceStore.decodeJsonOrNull(encoded)

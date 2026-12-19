@@ -130,6 +130,11 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(com.example.budgetapp.ui.appearance.FontDownloads.EXTRA_OPEN_THEME, false)) {
+            intent.removeExtra(com.example.budgetapp.ui.appearance.FontDownloads.EXTRA_OPEN_THEME)
+            requestedRoute = TallyRoute.FontSettings
+            return
+        }
         val action = intent.getStringExtra(MiuixWidgetEngine.EXTRA_WIDGET_ACTION)
         val targetTabResId = intent.getIntExtra(MiuixWidgetEngine.EXTRA_WIDGET_TARGET_TAB, 0)
         when (action) {

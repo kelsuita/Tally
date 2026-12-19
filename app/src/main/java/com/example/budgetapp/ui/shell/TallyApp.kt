@@ -1,5 +1,6 @@
 package com.example.budgetapp.ui.shell
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -42,13 +44,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.budgetapp.TallyBackPreview
 import com.example.budgetapp.database.AssetAccount
+import com.example.budgetapp.findComponentActivity
 import com.example.budgetapp.database.BigItem
 import com.example.budgetapp.database.Goal
 import com.example.budgetapp.database.Transaction
@@ -83,6 +88,7 @@ import com.example.budgetapp.ui.settings.AppearanceSettingsScreen
 import com.example.budgetapp.ui.settings.AutomationSettingsScreen
 import com.example.budgetapp.ui.settings.BackupSyncScreen
 import com.example.budgetapp.ui.settings.CategorySettingsScreen
+import com.example.budgetapp.ui.settings.FontSettingsScreen
 import com.example.budgetapp.ui.settings.LedgerManagerScreen
 import com.example.budgetapp.ui.settings.NavigationSettingsScreen
 import com.example.budgetapp.ui.settings.SecuritySettingsScreen
@@ -188,6 +194,20 @@ fun TallyApp(
         }
     }
 
+    val context = LocalContext.current
+    val activity = remember(context) { findComponentActivity(context) }
+    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    if (Build.VERSION.SDK_INT >= 34 &&
+        appearance.predictiveBackEnabled &&
+        appearance.predictiveBackFix &&
+        activity != null &&
+        backStack.size > 1 &&
+        !imeOpen &&
+        !isLocked
+    ) {
+        TallyBackPreview(activity)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -232,7 +252,15 @@ fun TallyApp(
                 AppearanceSettingsScreen(
                     appearance = appearance,
                     onUpdateAppearance = onUpdateAppearance,
+                    onOpenFont = { pushRoute(TallyRoute.FontSettings) },
                     onOpenNavigation = { pushRoute(TallyRoute.NavigationSettings) },
+                    onBack = popRoute,
+                )
+            }
+            entry<TallyRoute.FontSettings>(swipeDismiss = swipeDismiss) {
+                FontSettingsScreen(
+                    appearance = appearance,
+                    onUpdateAppearance = onUpdateAppearance,
                     onBack = popRoute,
                 )
             }

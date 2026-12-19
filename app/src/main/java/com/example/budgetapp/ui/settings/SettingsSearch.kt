@@ -49,6 +49,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class SettingsSearchGroup(val label: String) {
     Appearance("外观与主题"),
+    Font("字体设置"),
     Navigation("底部导航栏"),
     Category("分类预设管理"),
     Ledger("多账本与 AA 记账"),
@@ -172,6 +173,20 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
     )
     entry(
         SettingsSearchGroup.Appearance,
+        "预测性返回",
+        TallyRoute.AppearanceSettings,
+        summary = "使用系统预测性返回手势动画",
+        section = "交互与显示",
+    )
+    entry(
+        SettingsSearchGroup.Appearance,
+        "预测性返回修复",
+        TallyRoute.AppearanceSettings,
+        summary = "部分设备缺少逐帧进度时的预览补偿",
+        section = "交互与显示",
+    )
+    entry(
+        SettingsSearchGroup.Appearance,
         "边缘侧滑返回",
         TallyRoute.AppearanceSettings,
         section = "交互与显示",
@@ -188,6 +203,32 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         TallyRoute.AppearanceSettings,
         summary = "调整字体与组件比例",
         section = "交互与显示",
+    )
+
+    // 字体子页
+    entry(
+        SettingsSearchGroup.Font,
+        "自定义字体",
+        TallyRoute.FontSettings,
+        summary = "跟随系统 / 梦源宋体 Full VF / 自定义字体导入",
+    )
+    entry(
+        SettingsSearchGroup.Font,
+        "字体选择",
+        TallyRoute.FontSettings,
+        summary = "选择系统字体、梦源宋体或导入本地字体",
+    )
+    entry(
+        SettingsSearchGroup.Font,
+        "字体生效范围",
+        TallyRoute.FontSettings,
+        summary = "全部生效 / 仅标题生效 / 仅正文生效",
+    )
+    entry(
+        SettingsSearchGroup.Font,
+        "字体粗细",
+        TallyRoute.FontSettings,
+        summary = "可变字体字重滑块（100–900）",
     )
 
     // 底部导航栏子页
@@ -513,6 +554,7 @@ private fun SettingsSearchResultRow(
 private fun SettingsSearchGroupIcon(group: SettingsSearchGroup) {
     when (group) {
         SettingsSearchGroup.Appearance -> SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Appearance)
+        SettingsSearchGroup.Font -> SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Tune)
         SettingsSearchGroup.Navigation -> SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Tune)
         SettingsSearchGroup.Category -> SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Tags)
         SettingsSearchGroup.Ledger -> SettingsEntryIcon(SettingsAccents.Blue, TallyIcons.Book)

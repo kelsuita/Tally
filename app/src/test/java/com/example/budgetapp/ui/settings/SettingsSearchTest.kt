@@ -59,6 +59,17 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun fontAndPredictiveBackEntriesTargetExpectedRoutes() {
+        val index = settingsSearchIndex(SettingsSearchScope())
+        assertEquals(TallyRoute.FontSettings, index.first { it.title == "自定义字体" }.targetRoute)
+        assertEquals(TallyRoute.FontSettings, index.first { it.title == "字体选择" }.targetRoute)
+        assertEquals(TallyRoute.FontSettings, index.first { it.title == "字体生效范围" }.targetRoute)
+        assertEquals(TallyRoute.FontSettings, index.first { it.title == "字体粗细" }.targetRoute)
+        assertEquals(TallyRoute.AppearanceSettings, index.first { it.title == "预测性返回" }.targetRoute)
+        assertEquals(TallyRoute.AppearanceSettings, index.first { it.title == "预测性返回修复" }.targetRoute)
+    }
+
+    @Test
     fun titleMatchRanksBeforeBreadcrumbOrSummaryMatch() {
         val index = listOf(
             SettingsSearchEntry(

@@ -99,6 +99,16 @@ data class TallyAppearance(
     val showBudgetTab: Boolean = true,
     val showAssetsTab: Boolean = true,
     val showDetailsTab: Boolean = true,
+    /** 字体选择：0 = 跟随系统, 1 = 梦源宋体 Full VF, 2 = 自定义字体 */
+    val fontChoice: Int = AppFonts.FOLLOW_SYSTEM,
+    /** 字体作用范围：0 = 全部生效, 1 = 仅标题生效, 2 = 仅正文生效 */
+    val fontScope: Int = AppFonts.SCOPE_ALL,
+    /** 字体粗细（100..900，400 为默认常规） */
+    val fontWeight: Int = AppFonts.DEFAULT_WEIGHT,
+    /** 预测性返回开关（Android 13+） */
+    val predictiveBackEnabled: Boolean = true,
+    /** 预测性返回修复（Android 14+ 部分设备缺少逐帧进度补偿） */
+    val predictiveBackFix: Boolean = false,
 ) {
     fun normalized(): TallyAppearance = copy(
         themeMode = themeMode.coerceIn(0, 2),
@@ -109,6 +119,9 @@ data class TallyAppearance(
         pagerInterceptionMode = pagerInterceptionMode.coerceIn(0, 1),
         liquidBarBlurRadius = normalizeLiquidBlur(liquidBarBlurRadius),
         uiScale = normalizeUiScale(uiScale),
+        fontChoice = fontChoice.coerceIn(AppFonts.FOLLOW_SYSTEM, AppFonts.CUSTOM),
+        fontScope = fontScope.coerceIn(AppFonts.SCOPE_ALL, AppFonts.SCOPE_BODY),
+        fontWeight = AppFonts.normalizeWeight(fontWeight),
     )
 
     /** 兼容旧版 ThemeConfig 常量映射，用于通知小组件与系统悬浮窗暗色判断 */

@@ -146,6 +146,7 @@ dependencies {
 
     // LSPosed / Xposed Hook API（仅编译期依赖，零体积开销）
     compileOnly("de.robv.android.xposed:api:82")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
 
     // AA 多人同步（HTTP / WebSocket 与二维码生成/相册解码）
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

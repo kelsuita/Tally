@@ -40,6 +40,12 @@ public class MyApplication extends Application {
         // 0. 启动全局应用日志采集与崩溃捕获
         com.example.budgetapp.util.AutoTrackLogManager.init(this);
         com.example.budgetapp.util.ThemeConfig.ensureMiuixMode(this);
+        try {
+            com.example.budgetapp.ui.appearance.TallyAppearance ap =
+                    com.example.budgetapp.ui.appearance.TallyAppearanceStore.INSTANCE.load(this);
+            com.example.budgetapp.PredictiveBack.INSTANCE.apply(getApplicationInfo(), ap.getPredictiveBackEnabled());
+        } catch (Throwable ignored) {
+        }
 
         // 1. 注册 Shizuku 事件监听
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener);

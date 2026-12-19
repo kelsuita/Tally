@@ -114,12 +114,14 @@ private fun readSettingsLiveStatus(context: Context): SettingsLiveStatus {
 }
 
 private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
+    TallyRoute.FontSettings -> TallyRoute.AppearanceSettings
     TallyRoute.NavigationSettings -> TallyRoute.AppearanceSettings
     is TallyRoute.AaLedger -> TallyRoute.LedgerManager
     else -> route
 }
 
 private fun settingsStackForTarget(target: TallyRoute): List<TallyRoute> = when (target) {
+    TallyRoute.FontSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.FontSettings)
     TallyRoute.NavigationSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.NavigationSettings)
     is TallyRoute.AaLedger -> listOf(TallyRoute.LedgerManager, target)
     else -> listOf(target)
@@ -492,7 +494,15 @@ fun SettingsHubScreen(
                                 TallyRoute.AppearanceSettings -> AppearanceSettingsScreen(
                                     appearance = appearance,
                                     onUpdateAppearance = onUpdateAppearance,
+                                    onOpenFont = { pushRight(TallyRoute.FontSettings) },
                                     onOpenNavigation = { pushRight(TallyRoute.NavigationSettings) },
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.FontSettings -> FontSettingsScreen(
+                                    appearance = appearance,
+                                    onUpdateAppearance = onUpdateAppearance,
                                     onBack = popRight,
                                     showBackButton = canPopRight,
                                 )
@@ -565,6 +575,7 @@ fun SettingsHubScreen(
                                 else -> AppearanceSettingsScreen(
                                     appearance = appearance,
                                     onUpdateAppearance = onUpdateAppearance,
+                                    onOpenFont = { pushRight(TallyRoute.FontSettings) },
                                     onOpenNavigation = { pushRight(TallyRoute.NavigationSettings) },
                                     onBack = popRight,
                                     showBackButton = false,

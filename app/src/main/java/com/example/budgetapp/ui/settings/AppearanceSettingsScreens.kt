@@ -1,5 +1,6 @@
 package com.example.budgetapp.ui.settings
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -27,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.example.budgetapp.PredictiveBack
+import com.example.budgetapp.findComponentActivity
 import com.example.budgetapp.ui.appearance.KEY_COLOR_LABELS
 import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.appearance.normalizeLiquidBlur
@@ -70,11 +73,14 @@ private val Spec2025SupportedPaletteStyles = setOf(
 fun AppearanceSettingsScreen(
     appearance: TallyAppearance,
     onUpdateAppearance: (TallyAppearance) -> Unit,
+    onOpenFont: () -> Unit,
     onOpenNavigation: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { findComponentActivity(context) }
+    val predictiveBackAvailable = Build.VERSION.SDK_INT >= 33
     val blurActive = LocalBlurActive.current
     val isDark = LocalIsDarkTheme.current
     val wide = isMiuixWideWindow()
@@ -154,6 +160,13 @@ fun AppearanceSettingsScreen(
                                     onUpdateAppearance(appearance.copy(keyColorIndex = nextKey))
                                 },
                             )
+                            SwitchPreference(
+                                title = "深色模式纯黑背景",
+                                modifier = Modifier.preferenceFlashTarget("深色模式纯黑背景"),
+                                summary = "OLED 屏幕下使用 #000000 纯黑画布",
+                                checked = appearance.pureBlackDark,
+                                onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackDark = it)) },
+                            )
                             AnimatedVisibility(
                                 visible = effectiveKeyColor != 0,
                                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
@@ -197,19 +210,18 @@ fun AppearanceSettingsScreen(
                         }
                     }
                     SwitchPreference(
-                        title = "深色模式纯黑背景",
-                        modifier = Modifier.preferenceFlashTarget("深色模式纯黑背景"),
-                        summary = "OLED 屏幕下使用 #000000 纯黑画布",
-                        checked = appearance.pureBlackDark,
-                        onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackDark = it)) },
-                    )
-                    SwitchPreference(
                         title = "实时背景模糊",
                         modifier = Modifier.preferenceFlashTarget("实时背景模糊"),
                         summary = if (shaderSupported) "启用顶栏/底栏与弹窗实时模糊" else "当前系统不支持 RuntimeShader（需 Android 13+）",
                         checked = appearance.blurEnabled && shaderSupported,
                         enabled = shaderSupported,
                         onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
+                    )
+                    ArrowPreference(
+                        title = "自定义字体",
+                        modifier = Modifier.preferenceFlashTarget("自定义字体"),
+                        summary = "当前：${fontChoiceName(appearance.fontChoice)}",
+                        onClick = onOpenFont,
                     )
                     AnimatedVisibility(
                         visible = blurActive,
@@ -235,6 +247,34 @@ fun AppearanceSettingsScreen(
                         summary = navSummary,
                         onClick = onOpenNavigation,
                     )
+                    SwitchPreference(
+                        title = "预测性返回",
+                        modifier = Modifier.preferenceFlashTarget("预测性返回"),
+                        summary = if (predictiveBackAvailable) "使用系统预测性返回手势动画" else "需要 Android 13 及以上系统",
+                        enabled = predictiveBackAvailable,
+                        checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
+                        onCheckedChange = { value ->
+                            onUpdateAppearance(appearance.copy(predictiveBackEnabled = value))
+                            if (Build.VERSION.SDK_INT >= 34 && activity != null) {
+                                if (PredictiveBack.apply(activity.applicationInfo, value)) {
+                                    activity.recreate()
+                                }
+                            }
+                        },
+                    )
+                    AnimatedVisibility(
+                        visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
+                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                    ) {
+                        SwitchPreference(
+                            title = "预测性返回修复",
+                            modifier = Modifier.preferenceFlashTarget("预测性返回修复"),
+                            summary = "部分设备未上报逐帧返回进度时提供前置预览补偿",
+                            checked = appearance.predictiveBackFix,
+                            onCheckedChange = { onUpdateAppearance(appearance.copy(predictiveBackFix = it)) },
+                        )
+                    }
                     SwitchPreference(
                         title = "边缘侧滑返回",
                         modifier = Modifier.preferenceFlashTarget("边缘侧滑返回"),
