@@ -31,6 +31,7 @@ import com.kelsuita.tally.vector.VectorLearningQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.kelsuita.tally.ui.components.TallyBottomSheet
+import com.kelsuita.tally.ui.components.TallyConfirmDialog
 import com.kelsuita.tally.ui.components.TallySecondaryScaffold
 import com.kelsuita.tally.ui.components.TallyTagChip
 import com.kelsuita.tally.ui.navigation.TallyRoute
@@ -71,6 +72,9 @@ fun AutomationSettingsScreen(
 
     val assistantConfig = remember { AssistantConfig(context) }
     var a11yRunning by remember { mutableStateOf(runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)) }
+    var overlayGranted by remember { mutableStateOf(isOverlayPermissionGranted(context)) }
+    var showAccessibilityDialog by remember { mutableStateOf(false) }
+    var showOverlayPermissionDialog by remember { mutableStateOf(false) }
     var assistantEnabled by remember { mutableStateOf(assistantConfig.isEnabled) }
     var dedupEnabled by remember { mutableStateOf(TransactionDedupEngine.isDedupEnabled(context)) }
     var logEnabled by remember { mutableStateOf(AutoTrackLogManager.isLogEnabled(context)) }
@@ -95,7 +99,12 @@ fun AutomationSettingsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                val wasRunning = a11yRunning
                 a11yRunning = runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)
+                overlayGranted = isOverlayPermissionGranted(context)
+                if (!wasRunning && a11yRunning && assistantEnabled && !overlayGranted) {
+                    showOverlayPermissionDialog = true
+                }
                 vecReady = VectorConfig.isModelReady(context)
             }
         }
@@ -112,6 +121,28 @@ fun AutomationSettingsScreen(
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         overlays = {
+            TallyConfirmDialog(
+                show = showAccessibilityDialog,
+                title = "需要开启无障碍服务",
+                summary = "屏幕自动记账需要开启「柏芸记账无障碍记账」服务，开启后返回本页即可生效。",
+                confirmText = "去开启",
+                onDismiss = { showAccessibilityDialog = false },
+                onConfirm = {
+                    showAccessibilityDialog = false
+                    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure { notify("无法打开系统无障碍设置") }
+                },
+            )
+            OverlayPermissionRequiredDialog(
+                show = showOverlayPermissionDialog,
+                onDismiss = { showOverlayPermissionDialog = false },
+                onConfirm = {
+                    showOverlayPermissionDialog = false
+                    if (!openOverlayPermissionSettings(context)) {
+                        notify("无法打开悬浮窗权限设置")
+                    }
+                },
+            )
             TallyBottomSheet(
                 show = showLogsSheet,
                 title = "运行日志（最近 60 条）",
@@ -189,10 +220,24 @@ fun AutomationSettingsScreen(
                         }.onFailure { notify("无法打开系统无障碍设置") }
                     },
                 )
+                ArrowPreference(
+                    title = "悬浮窗权限",
+                    modifier = Modifier.preferenceFlashTarget("悬浮窗权限"),
+                    summary = if (overlayGranted) "已授予 · 点击前往系统设置" else "未授予 · 命中后将直接后台记账，无法弹出确认窗",
+                    onClick = {
+                        if (!openOverlayPermissionSettings(context)) {
+                            notify("无法打开悬浮窗权限设置")
+                        }
+                    },
+                )
                 SwitchPreference(
                     title = "启用自动记账助手",
                     modifier = Modifier.preferenceFlashTarget("启用自动记账监听"),
-                    summary = "监听微信/支付宝等支付页面并弹出记账确认窗",
+                    summary = when {
+                        !a11yRunning -> "无障碍服务未开启，开启后请授权无障碍服务"
+                        !overlayGranted -> "无障碍已开启，但未授予悬浮窗权限，命中后将直接后台记账"
+                        else -> "监听微信/支付宝等支付页面并弹出记账确认窗"
+                    },
                     checked = assistantEnabled,
                     onCheckedChange = { checked ->
                         assistantEnabled = checked
@@ -204,6 +249,11 @@ fun AutomationSettingsScreen(
                                 notify("已开启无障碍自动记账，并停用小爱自动记账接管")
                             } else {
                                 notify("已开启屏幕自动记账")
+                            }
+                            if (!a11yRunning) {
+                                showAccessibilityDialog = true
+                            } else if (!overlayGranted) {
+                                showOverlayPermissionDialog = true
                             }
                         } else {
                             notify("已关闭屏幕自动记账")

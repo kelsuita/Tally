@@ -152,6 +152,7 @@ fun AssistantSettingsScreen(
     var assistantEnabled by remember { mutableStateOf(config.isEnabled) }
     var assetsEnabled by remember { mutableStateOf(config.isAssetsEnabled) }
     var a11yRunning by remember { mutableStateOf(runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)) }
+    var overlayGranted by remember { mutableStateOf(isOverlayPermissionGranted(context)) }
     var shizukuKeepAlive by remember { mutableStateOf(assistantSp.getBoolean(KEY_SHIZUKU_KEEP_ALIVE, false)) }
     var shizukuStatus by remember { mutableStateOf(describeShizukuStatus()) }
 
@@ -166,7 +167,14 @@ fun AssistantSettingsScreen(
         KeywordManager.getKeywords(context, selectedPkg, selectedType).sorted()
     }
     var showAccessibilityDialog by remember { mutableStateOf(false) }
+    var showOverlayPermissionDialog by remember { mutableStateOf(false) }
     var showShizukuGuide by remember { mutableStateOf(false) }
+
+    fun openOverlaySettings() {
+        if (!openOverlayPermissionSettings(context)) {
+            notify("无法打开悬浮窗权限设置")
+        }
+    }
 
     fun activateKeepAlive() {
         scope.launch {
@@ -181,11 +189,17 @@ fun AssistantSettingsScreen(
                 shizukuKeepAlive = true
                 config.isEnabled = true
                 assistantEnabled = true
-                a11yRunning = true
+                a11yRunning = runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)
+                overlayGranted = isOverlayPermissionGranted(context)
+                if (!overlayGranted) {
+                    showOverlayPermissionDialog = true
+                }
                 notify("后台保护与无障碍权限已激活")
             } else {
                 assistantSp.edit().putBoolean(KEY_SHIZUKU_KEEP_ALIVE, false).apply()
                 shizukuKeepAlive = false
+                a11yRunning = runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)
+                overlayGranted = isOverlayPermissionGranted(context)
                 notify("激活失败，请检查 Shizuku 权限")
             }
             shizukuStatus = describeShizukuStatus()
@@ -197,8 +211,13 @@ fun AssistantSettingsScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                val wasRunning = a11yRunning
                 a11yRunning = runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)
+                overlayGranted = isOverlayPermissionGranted(context)
                 shizukuStatus = describeShizukuStatus()
+                if (!wasRunning && a11yRunning && assistantEnabled && !overlayGranted) {
+                    showOverlayPermissionDialog = true
+                }
                 val wanted = assistantSp.getBoolean(KEY_SHIZUKU_KEEP_ALIVE, false)
                 val hasPermission = runCatching { ShizukuManager.hasShizukuPermission() }.getOrDefault(false)
                 if (wanted && hasPermission && !a11yRunning) {
@@ -236,6 +255,14 @@ fun AssistantSettingsScreen(
                 onDismiss = { showShizukuGuide = false },
                 onConfirm = { openShizukuApp(context) },
             )
+            OverlayPermissionRequiredDialog(
+                show = showOverlayPermissionDialog,
+                onDismiss = { showOverlayPermissionDialog = false },
+                onConfirm = {
+                    showOverlayPermissionDialog = false
+                    openOverlaySettings()
+                },
+            )
         },
     ) { _ ->
         Column(
@@ -252,7 +279,11 @@ fun AssistantSettingsScreen(
                     SwitchPreference(
                         title = "启用无障碍自动记账",
                         modifier = Modifier.preferenceFlashTarget("启用自动记账监听"),
-                        summary = if (a11yRunning) "正在监听支付与账单页面，命中后弹出确认窗" else "无障碍服务未开启，开启后请授权系统无障碍服务",
+                        summary = when {
+                            !a11yRunning -> "无障碍服务未开启，开启后请授权系统无障碍服务"
+                            !overlayGranted -> "无障碍已开启，但未授予悬浮窗权限，命中后将直接后台记账"
+                            else -> "正在监听支付与账单页面，命中后弹出确认窗"
+                        },
                         checked = assistantEnabled,
                         onCheckedChange = { checked ->
                             assistantEnabled = checked
@@ -269,6 +300,8 @@ fun AssistantSettingsScreen(
                                     activateKeepAlive()
                                 } else if (!a11yRunning) {
                                     showAccessibilityDialog = true
+                                } else if (!overlayGranted) {
+                                    showOverlayPermissionDialog = true
                                 }
                             } else {
                                 notify("已关闭屏幕自动记账")
@@ -293,6 +326,12 @@ fun AssistantSettingsScreen(
                             runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                                 .onFailure { notify("无法打开系统无障碍设置") }
                         },
+                    )
+                    ArrowPreference(
+                        title = "悬浮窗权限",
+                        modifier = Modifier.preferenceFlashTarget("悬浮窗权限"),
+                        summary = if (overlayGranted) "已授予 · 点击前往系统设置" else "未授予 · 命中后将直接后台记账，无法弹出确认窗",
+                        onClick = { openOverlaySettings() },
                     )
                 }
             }
