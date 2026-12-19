@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.ui.icons.TallyIcons
+import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.primaryTextButtonColors
@@ -31,6 +37,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -108,6 +115,7 @@ fun TallySegmentedTabs(
     floatingOverBackdrop: Boolean = false,
 ) {
     val glassActive = LocalGlassActive.current
+    val blurActive = LocalBlurActive.current
     val backdrop = LocalPageBackdrop.current
     if (floatingOverBackdrop && glassActive && backdrop != null) {
         GlassTabRow(
@@ -122,6 +130,11 @@ fun TallySegmentedTabs(
             tabs = tabs,
             selectedTabIndex = selectedIndex,
             onTabSelected = onSelect,
+            colors = if (floatingOverBackdrop && blurActive) {
+                TabRowDefaults.tabRowColors(backgroundColor = Color.Transparent)
+            } else {
+                TabRowDefaults.tabRowColors()
+            },
             modifier = modifier,
         )
     }
@@ -184,6 +197,10 @@ fun TallyConfirmDialog(
     val glassActive = LocalGlassActive.current
     val backdrop = LocalPageBackdrop.current
     val useGlass = glassActive && backdrop != null
+    var confirmed by remember { mutableStateOf(false) }
+    LaunchedEffect(show) {
+        if (show) confirmed = false
+    }
 
     TallyDialog(
         show = show,
@@ -205,6 +222,8 @@ fun TallyConfirmDialog(
                 }
                 GlassDialogButton(
                     onClick = {
+                        if (!show || confirmed) return@GlassDialogButton
+                        confirmed = true
                         onConfirm()
                         onDismiss()
                     },
@@ -228,6 +247,8 @@ fun TallyConfirmDialog(
                 TextButton(
                     text = confirmText,
                     onClick = {
+                        if (!show || confirmed) return@TextButton
+                        confirmed = true
                         onConfirm()
                         onDismiss()
                     },

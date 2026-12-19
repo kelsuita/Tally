@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -66,12 +67,125 @@ fun SecuritySettingsScreen(
 
     var showPinDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    val currentPinState = rememberTextFieldState()
     val pinState = rememberTextFieldState()
+    val confirmPinState = rememberTextFieldState()
+    var pinDialogWasEdit by remember { mutableStateOf(false) }
+    var pinError by remember { mutableStateOf<String?>(null) }
 
     TallySecondaryScaffold(
         title = "安全与通用",
         onBack = onBack,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            TallyDialog(
+                show = showPinDialog,
+                title = if (pinDialogWasEdit) "修改应用锁密码" else "设置应用锁密码",
+                onDismissRequest = { showPinDialog = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (pinDialogWasEdit) {
+                        TextField(
+                            state = currentPinState,
+                            label = "输入当前密码",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            outputTransformation = OutputTransformation {
+                                if (length > 0) replace(0, length, "•".repeat(length))
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    TextField(
+                        state = pinState,
+                        label = "输入新数字密码（至少 4 位）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = OutputTransformation {
+                            if (length > 0) replace(0, length, "•".repeat(length))
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextField(
+                        state = confirmPinState,
+                        label = "再次确认新密码",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = OutputTransformation {
+                            if (length > 0) replace(0, length, "•".repeat(length))
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (pinError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = pinError.orEmpty(),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { showPinDialog = false },
+                            colors = ButtonDefaults.textButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "保存",
+                            onClick = {
+                                if (pinDialogWasEdit) {
+                                    val saved = prefs.getString("app_password", "").orEmpty()
+                                    if (currentPinState.text.toString() != saved) {
+                                        pinError = "当前密码不正确"
+                                        return@TextButton
+                                    }
+                                }
+                                val pwd = pinState.text.toString()
+                                val confirm = confirmPinState.text.toString()
+                                if (pwd.length < 4 || !pwd.all { it.isDigit() }) {
+                                    pinError = "密码至少需要 4 位纯数字"
+                                    return@TextButton
+                                }
+                                if (pwd != confirm) {
+                                    pinError = "两次输入的密码不一致"
+                                    return@TextButton
+                                }
+                                prefs.edit().putString("app_password", pwd).apply()
+                                MyApplication.isUnlocked = true
+                                hasPassword = true
+                                pinError = null
+                                showPinDialog = false
+                                notify("应用锁密码已保存")
+                            },
+                            colors = primaryTextButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            TallyConfirmDialog(
+                show = showClearConfirm,
+                title = "清除应用锁密码",
+                summary = "清除后打开应用将不再需要密码或生物识别验证。",
+                confirmText = "清除",
+                destructive = true,
+                onDismiss = { showClearConfirm = false },
+                onConfirm = {
+                    prefs.edit().remove("app_password").apply()
+                    MyApplication.isUnlocked = true
+                    hasPassword = false
+                    notify("已清除应用锁密码")
+                },
+            )
+        },
     ) { _ ->
         SmallTitle(text = "应用锁")
         Card(
@@ -84,7 +198,11 @@ fun SecuritySettingsScreen(
                 title = if (hasPassword) "修改应用锁密码" else "设置应用锁密码",
                 summary = if (hasPassword) "已启用密码保护（支持生物识别）" else "开启后进入应用需要验证密码或指纹",
                 onClick = {
+                    pinDialogWasEdit = hasPassword
+                    pinError = null
+                    currentPinState.edit { replace(0, length, "") }
                     pinState.edit { replace(0, length, "") }
+                    confirmPinState.edit { replace(0, length, "") }
                     showPinDialog = true
                 },
             )
@@ -142,64 +260,6 @@ fun SecuritySettingsScreen(
             }
         }
     }
-
-    TallyDialog(
-        show = showPinDialog,
-        title = if (hasPassword) "修改应用锁密码" else "设置应用锁密码",
-        onDismissRequest = { showPinDialog = false },
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            TextField(
-                state = pinState,
-                label = "输入数字密码（建议 4-6 位）",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextButton(
-                    text = "取消",
-                    onClick = { showPinDialog = false },
-                    colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "保存",
-                    onClick = {
-                        val pwd = pinState.text.toString().trim()
-                        if (pwd.length < 4) {
-                            notify("密码至少需要 4 位数字")
-                            return@TextButton
-                        }
-                        prefs.edit().putString("app_password", pwd).apply()
-                        MyApplication.isUnlocked = true
-                        hasPassword = true
-                        showPinDialog = false
-                        notify("应用锁密码已保存")
-                    },
-                    colors = primaryTextButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    TallyConfirmDialog(
-        show = showClearConfirm,
-        title = "清除应用锁密码",
-        summary = "清除后打开应用将不再需要密码或生物识别验证。",
-        confirmText = "清除",
-        destructive = true,
-        onDismiss = { showClearConfirm = false },
-        onConfirm = {
-            prefs.edit().remove("app_password").apply()
-            MyApplication.isUnlocked = true
-            hasPassword = false
-            notify("已清除应用锁密码")
-        },
-    )
 }
 
 /**

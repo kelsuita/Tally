@@ -7,16 +7,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -52,6 +58,9 @@ import com.example.budgetapp.ui.components.combineScrollPadding
 import com.example.budgetapp.ui.components.formatCompactMoney
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.components.formatMonthYear
+import com.example.budgetapp.ui.components.isCountableExpense
+import com.example.budgetapp.ui.components.isCountableIncome
+import com.example.budgetapp.ui.components.rememberSingleLineRemark
 import com.example.budgetapp.ui.components.tallyChartPalette
 import com.example.budgetapp.ui.components.txAssetName
 import com.example.budgetapp.ui.components.txLocalDate
@@ -62,8 +71,8 @@ import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
+import com.example.budgetapp.ui.theme.LocalShellBackdrop
 import com.example.budgetapp.util.AmortizationHelper
-import com.example.budgetapp.util.ThemeConfig
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -100,9 +109,10 @@ fun StatsPage(
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
+    val shellBackdrop = LocalShellBackdrop.current ?: LocalPageBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) pageBackdrop else null
-    val singleLineRemark = remember { ThemeConfig.isSingleLineRemarkEnabled(context) }
+    val singleLineRemark = rememberSingleLineRemark()
 
     var periodMode by rememberSaveable { mutableIntStateOf(0) } // 0=月度, 1=年度
     var typeMode by rememberSaveable { mutableIntStateOf(0) } // 0=支出, 1=收入, 2=结余
@@ -112,12 +122,17 @@ fun StatsPage(
     var selectedSlice by remember { mutableStateOf<Int?>(null) }
     var selectedBar by remember { mutableStateOf<Int?>(null) }
     var drilldownCategory by remember { mutableStateOf<String?>(null) }
+    var retainedDrilldownCategory by remember { mutableStateOf<String?>(null) }
+    if (drilldownCategory != null) {
+        retainedDrilldownCategory = drilldownCategory
+    }
 
     val assetsById = remember(assets) { assets.associateBy { it.id } }
+    val originalTxById = remember(transactions) { transactions.associateBy { it.id } }
     val palette = tallyChartPalette()
 
     val allAmortized = remember(transactions) {
-        transactions.filter { it.isSettled && it.isAmortized() }
+        transactions.filter { it.isCountableExpense() && it.isAmortized() }
     }
 
     val rawPeriodTransactions = remember(transactions, periodMode, currentMonth, currentYear) {
@@ -138,22 +153,28 @@ fun StatsPage(
     }
 
     val totalExpense = remember(effectiveTransactions) {
-        effectiveTransactions.filter { it.type == 0 }.sumOf { it.effectiveAmount }
+        effectiveTransactions.filter { it.isCountableExpense() }.sumOf { it.effectiveAmount }
     }
     val totalIncome = remember(effectiveTransactions) {
-        effectiveTransactions.filter { it.type == 1 }.sumOf { it.amount }
+        effectiveTransactions.filter { it.isCountableIncome() }.sumOf { it.amount }
     }
     val heroTotal = when (typeMode) {
         1 -> totalIncome
         2 -> totalIncome - totalExpense
         else -> totalExpense
     }
-    val daysCount = if (periodMode == 0) currentMonth.lengthOfMonth() else if (LocalDate.of(currentYear, 1, 1).isLeapYear) 366 else 365
+    val today = remember { LocalDate.now() }
+    val daysCount = if (periodMode == 0) {
+        if (currentMonth == YearMonth.from(today)) today.dayOfMonth.coerceAtLeast(1) else currentMonth.lengthOfMonth()
+    } else {
+        if (currentYear == today.year) today.dayOfYear.coerceAtLeast(1)
+        else if (LocalDate.of(currentYear, 1, 1).isLeapYear) 366 else 365
+    }
     val activeTypeTransactions = remember(effectiveTransactions, typeMode) {
         when (typeMode) {
-            1 -> effectiveTransactions.filter { it.type == 1 }
-            2 -> effectiveTransactions.filter { it.type == 0 || it.type == 1 }
-            else -> effectiveTransactions.filter { it.type == 0 }
+            1 -> effectiveTransactions.filter { it.isCountableIncome() }
+            2 -> effectiveTransactions.filter { it.isCountableExpense() || it.isCountableIncome() }
+            else -> effectiveTransactions.filter { it.isCountableExpense() }
         }
     }
 
@@ -167,13 +188,22 @@ fun StatsPage(
                     val sum = if (typeMode == 0) list.sumOf { it.effectiveAmount } else list.sumOf { it.amount }
                     Triple(cat, sum, list.size)
                 }
+                .filter { it.second > 0.004 }
                 .sortedByDescending { it.second }
         }
     }
 
     val slices = remember(categoryStats, palette) {
-        categoryStats.take(8).mapIndexed { idx, (cat, sum, _) ->
-            ChartSlice(cat, sum, palette[idx % palette.size])
+        if (categoryStats.size <= 8) {
+            categoryStats.mapIndexed { idx, (cat, sum, _) ->
+                ChartSlice(cat, sum, palette[idx % palette.size])
+            }
+        } else {
+            val top7 = categoryStats.take(7).mapIndexed { idx, (cat, sum, _) ->
+                ChartSlice(cat, sum, palette[idx % palette.size])
+            }
+            val otherSum = categoryStats.drop(7).sumOf { it.second }
+            top7 + ChartSlice("其他", otherSum, palette[7 % palette.size])
         }
     }
 
@@ -184,14 +214,14 @@ fun StatsPage(
             effectiveTransactions.forEach { tx ->
                 val day = txLocalDate(tx).dayOfMonth
                 val delta = when (typeMode) {
-                    1 -> if (tx.type == 1) tx.amount else 0.0
-                    2 -> if (tx.type == 1) tx.amount else if (tx.type == 0) -tx.effectiveAmount else 0.0
-                    else -> if (tx.type == 0) tx.effectiveAmount else 0.0
+                    1 -> if (tx.isCountableIncome()) tx.amount else 0.0
+                    2 -> if (tx.isCountableIncome()) tx.amount else if (tx.isCountableExpense()) -tx.effectiveAmount else 0.0
+                    else -> if (tx.isCountableExpense()) tx.effectiveAmount else 0.0
                 }
                 map[day] = (map[day] ?: 0.0) + delta
             }
             (1..currentMonth.lengthOfMonth()).map { d ->
-                TrendPoint("${d}日", (map[d] ?: 0.0).coerceAtLeast(0.0))
+                TrendPoint("${d}日", map[d] ?: 0.0)
             }
         }
     }
@@ -203,14 +233,14 @@ fun StatsPage(
             effectiveTransactions.forEach { tx ->
                 val m = txLocalDate(tx).monthValue
                 val delta = when (typeMode) {
-                    1 -> if (tx.type == 1) tx.amount else 0.0
-                    2 -> if (tx.type == 1) tx.amount else if (tx.type == 0) -tx.effectiveAmount else 0.0
-                    else -> if (tx.type == 0) tx.effectiveAmount else 0.0
+                    1 -> if (tx.isCountableIncome()) tx.amount else 0.0
+                    2 -> if (tx.isCountableIncome()) tx.amount else if (tx.isCountableExpense()) -tx.effectiveAmount else 0.0
+                    else -> if (tx.isCountableExpense()) tx.effectiveAmount else 0.0
                 }
                 map[m] = (map[m] ?: 0.0) + delta
             }
             (1..12).map { m ->
-                BarPoint("$m", (map[m] ?: 0.0).coerceAtLeast(0.0))
+                BarPoint("${m}月", map[m] ?: 0.0)
             }
         }
     }
@@ -222,8 +252,8 @@ fun StatsPage(
             effectiveTransactions.forEach { tx ->
                 val d = txLocalDate(tx)
                 val v = when (typeMode) {
-                    1 -> if (tx.type == 1) tx.amount else 0.0
-                    else -> if (tx.type == 0) tx.effectiveAmount else 0.0
+                    1 -> if (tx.isCountableIncome()) tx.amount else 0.0
+                    else -> if (tx.isCountableExpense()) tx.effectiveAmount else 0.0
                 }
                 if (v > 0.0) map[d] = (map[d] ?: 0.0) + v
             }
@@ -240,6 +270,12 @@ fun StatsPage(
     CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = if (bottomClearance > 0.dp) {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        } else {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        },
         topBar = {
             TallyTopAppBar(
                 title = "统计",
@@ -264,11 +300,12 @@ fun StatsPage(
         },
     ) { innerPadding ->
         val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
+        Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
-                .layerBackdrop(pageBackdrop)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -452,7 +489,7 @@ fun StatsPage(
 
             if (periodMode == 1 && yearHeatmapData.isNotEmpty()) {
                 item(key = "heatmap") {
-                    SmallTitle(text = "年度热力图")
+                    SmallTitle(text = if (typeMode == 1) "年度收入热力图" else "年度支出热力图")
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -464,6 +501,8 @@ fun StatsPage(
                                 year = currentYear,
                                 dailyAmounts = yearHeatmapData,
                                 onDayClick = { date ->
+                                    selectedSlice = null
+                                    selectedBar = null
                                     currentMonth = YearMonth.from(date)
                                     periodMode = 0
                                 },
@@ -538,49 +577,55 @@ fun StatsPage(
                 }
             }
         }
-    }
-
-    // 分类明细下钻抽屉
-    val drillTransactions = remember(drilldownCategory, activeTypeTransactions) {
-        val cat = drilldownCategory ?: return@remember emptyList()
+    // 分类明细下钻抽屉（位于 Scaffold 内、采样全窗 shellBackdrop、传递原始 DB 记录避免摊销视图损坏原账单）
+    val drillTransactions = remember(retainedDrilldownCategory, activeTypeTransactions) {
+        val cat = retainedDrilldownCategory ?: return@remember emptyList()
         activeTypeTransactions.filter {
             (it.category?.takeIf { c -> c.isNotBlank() } ?: "其他") == cat
         }.sortedByDescending { it.date }
     }
     TallyBottomSheet(
         show = drilldownCategory != null,
-        title = drilldownCategory.orEmpty(),
+        title = retainedDrilldownCategory,
+        backdropOverride = shellBackdrop,
         onDismissRequest = { drilldownCategory = null },
+        onDismissFinished = {
+            if (drilldownCategory == null) {
+                retainedDrilldownCategory = null
+            }
+        },
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
+                .navigationBarsPadding()
                 .padding(horizontal = 4.dp),
         ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                drillTransactions.forEachIndexed { idx, tx ->
+            items(
+                items = drillTransactions,
+                key = { "${it.id}_${it.date}" },
+            ) { tx ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(bottom = 8.dp),
+                ) {
                     TransactionItemRow(
                         tx = tx,
                         assetName = txAssetName(tx, assetsById),
                         singleLineRemark = singleLineRemark,
                         onClick = {
                             drilldownCategory = null
-                            onEditRecord(tx)
+                            onEditRecord(originalTxById[tx.id] ?: tx)
                         },
                     )
-                    if (idx < drillTransactions.lastIndex) {
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            item(key = "sheet_bottom") { Spacer(Modifier.height(16.dp)) }
+        }
+    }
         }
     }
     }

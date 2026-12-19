@@ -1,8 +1,6 @@
 package com.example.budgetapp.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -15,17 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.budgetapp.ui.theme.FinanceColors
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.PI
@@ -82,7 +79,7 @@ fun tallyChartPalette(): List<Color> {
 }
 
 /**
- * 纯 Compose 原生圆环图（支持点击扇区高亮与回调）。
+ * 纯 Compose 原生圆环图（支持点击扇区高亮与再次点击取消选中）。
  */
 @Composable
 fun TallyDonutChart(
@@ -93,8 +90,10 @@ fun TallyDonutChart(
     onSelect: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val total = remember(slices) { slices.sumOf { it.value }.coerceAtLeast(0.0) }
+    val total = remember(slices) { slices.sumOf { it.value.coerceAtLeast(0.0) }.coerceAtLeast(0.0) }
     val trackColor = MiuixTheme.colorScheme.secondaryContainer
+    val currentSelected by rememberUpdatedState(selectedIndex)
+    val currentOnSelect by rememberUpdatedState(onSelect)
 
     Box(
         modifier = modifier
@@ -117,7 +116,7 @@ fun TallyDonutChart(
                         val minR = minDim * 0.24f
                         val maxR = minDim * 0.52f
                         if (dist < minR || dist > maxR) {
-                            onSelect(null)
+                            currentOnSelect(null)
                             return@detectTapGestures
                         }
                         var deg = (atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI).toFloat()
@@ -125,13 +124,14 @@ fun TallyDonutChart(
                         var acc = 0f
                         var hit: Int? = null
                         slices.forEachIndexed { idx, slice ->
-                            val sweep = ((slice.value / total) * 360.0).toFloat()
-                            if (deg >= acc && deg <= acc + sweep) {
+                            val v = slice.value.coerceAtLeast(0.0)
+                            val sweep = ((v / total) * 360.0).toFloat()
+                            if (sweep > 0f && deg >= acc && deg <= acc + sweep) {
                                 hit = idx
                             }
                             acc += sweep
                         }
-                        onSelect(if (hit == selectedIndex) null else hit)
+                        currentOnSelect(if (hit == currentSelected) null else hit)
                     }
                 },
         ) {
@@ -149,17 +149,21 @@ fun TallyDonutChart(
                 )
                 return@Canvas
             }
-            val gap = if (slices.size > 1) 2.2f else 0f
+            val positiveCount = slices.count { it.value > 0.0 }
+            val gap = if (positiveCount > 1) 2.2f else 0f
             var startAngle = -90f
             slices.forEachIndexed { idx, slice ->
-                val rawSweep = ((slice.value / total) * 360.0).toFloat()
-                val sweep = (rawSweep - gap).coerceAtLeast(0.8f)
+                val v = slice.value.coerceAtLeast(0.0)
+                val rawSweep = ((v / total) * 360.0).toFloat()
+                if (rawSweep <= 0f) return@forEachIndexed
+                val effectiveGap = gap.coerceAtMost(rawSweep * 0.4f)
+                val sweep = (rawSweep - effectiveGap).coerceAtLeast(0.5f)
                 val isSelected = selectedIndex == idx
                 val strokeW = if (isSelected) baseStroke + 6.dp.toPx() else baseStroke
                 val pad = if (isSelected) inset - 3.dp.toPx() else inset
                 drawArc(
                     color = if (selectedIndex != null && !isSelected) slice.color.copy(alpha = 0.4f) else slice.color,
-                    startAngle = startAngle + gap / 2f,
+                    startAngle = startAngle + effectiveGap / 2f,
                     sweepAngle = sweep,
                     useCenter = false,
                     topLeft = Offset(pad, pad),
@@ -189,7 +193,7 @@ fun TallyDonutChart(
 }
 
 /**
- * 纯 Compose 原生折线面积图（支持点击/横向拖动实时查看某日数据）。
+ * 纯 Compose 原生折线面积图（支持有符号结余曲线、单点渲染、点击/拖动防冲突查看明细）。
  */
 @Composable
 fun TallyTrendLineChart(
@@ -199,7 +203,12 @@ fun TallyTrendLineChart(
 ) {
     var activeIndex by remember(points) { mutableStateOf<Int?>(null) }
     val gridColor = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.5f)
-    val maxVal = remember(points) { (points.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(1.0) }
+    val haloColor = MiuixTheme.colorScheme.surfaceContainer
+    val rawMax = remember(points) { points.maxOfOrNull { it.value } ?: 0.0 }
+    val rawMin = remember(points) { points.minOfOrNull { it.value } ?: 0.0 }
+    val minVal = minOf(0.0, rawMin)
+    val maxVal = maxOf(0.0, rawMax)
+    val span = (maxVal - minVal).coerceAtLeast(1.0)
     val activePoint = activeIndex?.let { points.getOrNull(it) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -215,7 +224,7 @@ fun TallyTrendLineChart(
                 color = if (activePoint != null) lineColor else MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Text(
-                text = "峰值 ${formatCompactMoney(maxVal)}",
+                text = "峰值 ${formatCompactMoney(rawMax)}",
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -226,20 +235,25 @@ fun TallyTrendLineChart(
                 .fillMaxWidth()
                 .height(160.dp)
                 .pointerInput(points) {
+                    if (points.isEmpty()) return@pointerInput
                     detectTapGestures { pos ->
-                        if (points.size >= 2) {
+                        if (size.width <= 0) return@detectTapGestures
+                        if (points.size == 1) {
+                            activeIndex = 0
+                        } else {
                             val ratio = (pos.x / size.width).coerceIn(0f, 1f)
                             activeIndex = (ratio * (points.size - 1)).roundToInt()
                         }
                     }
                 }
                 .pointerInput(points) {
+                    if (points.size < 2) return@pointerInput
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, _ ->
-                            if (points.size >= 2) {
-                                val ratio = (change.position.x / size.width).coerceIn(0f, 1f)
-                                activeIndex = (ratio * (points.size - 1)).roundToInt()
-                            }
+                            if (size.width <= 0) return@detectHorizontalDragGestures
+                            change.consume()
+                            val ratio = (change.position.x / size.width).coerceIn(0f, 1f)
+                            activeIndex = (ratio * (points.size - 1)).roundToInt()
                         },
                     )
                 },
@@ -250,7 +264,6 @@ fun TallyTrendLineChart(
             val bottomPad = 12.dp.toPx()
             val chartH = (h - topPad - bottomPad).coerceAtLeast(1f)
 
-            // 水平参考线
             for (i in 0..2) {
                 val y = topPad + chartH * (i / 2f)
                 drawLine(
@@ -262,14 +275,30 @@ fun TallyTrendLineChart(
             }
 
             if (points.isEmpty()) return@Canvas
+
+            val zeroY = topPad + chartH * (1f - ((0.0 - minVal) / span).toFloat().coerceIn(0f, 1f))
+            if (minVal < 0.0) {
+                drawLine(
+                    color = gridColor.copy(alpha = 0.9f),
+                    start = Offset(0f, zeroY),
+                    end = Offset(w, zeroY),
+                    strokeWidth = 1.2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                )
+            }
+
             val stepX = if (points.size > 1) w / (points.size - 1) else 0f
             val coords = points.mapIndexed { idx, pt ->
                 val x = if (points.size > 1) idx * stepX else w / 2f
-                val y = topPad + chartH * (1f - (pt.value / maxVal).toFloat().coerceIn(0f, 1f))
+                val norm = ((pt.value - minVal) / span).toFloat().coerceIn(0f, 1f)
+                val y = topPad + chartH * (1f - norm)
                 Offset(x, y)
             }
 
-            if (coords.size >= 2) {
+            if (coords.size == 1) {
+                drawCircle(color = haloColor, radius = 6.dp.toPx(), center = coords.first())
+                drawCircle(color = lineColor, radius = 4.dp.toPx(), center = coords.first())
+            } else {
                 val linePath = Path().apply {
                     moveTo(coords.first().x, coords.first().y)
                     for (i in 1 until coords.size) {
@@ -281,14 +310,14 @@ fun TallyTrendLineChart(
                 }
                 val fillPath = Path().apply {
                     addPath(linePath)
-                    lineTo(coords.last().x, topPad + chartH)
-                    lineTo(coords.first().x, topPad + chartH)
+                    lineTo(coords.last().x, zeroY)
+                    lineTo(coords.first().x, zeroY)
                     close()
                 }
                 drawPath(
                     path = fillPath,
                     brush = Brush.verticalGradient(
-                        colors = listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0.02f)),
+                        colors = listOf(lineColor.copy(alpha = 0.25f), lineColor.copy(alpha = 0.02f)),
                         startY = topPad,
                         endY = topPad + chartH,
                     ),
@@ -309,7 +338,7 @@ fun TallyTrendLineChart(
                         strokeWidth = 1.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
                     )
-                    drawCircle(color = Color.White, radius = 6.dp.toPx(), center = pt)
+                    drawCircle(color = haloColor, radius = 6.dp.toPx(), center = pt)
                     drawCircle(color = lineColor, radius = 4.dp.toPx(), center = pt)
                 }
             }
@@ -340,7 +369,7 @@ fun TallyTrendLineChart(
 }
 
 /**
- * 纯 Compose 原生柱状图（适用于年度 12 个月收支对比）。
+ * 纯 Compose 原生柱状图（支持正负双向结余与安全点击回调）。
  */
 @Composable
 fun TallyBarChart(
@@ -350,15 +379,26 @@ fun TallyBarChart(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val maxVal = remember(bars) { (bars.maxOfOrNull { it.value } ?: 0.0).coerceAtLeast(1.0) }
+    val rawMax = remember(bars) { bars.maxOfOrNull { it.value } ?: 0.0 }
+    val rawMin = remember(bars) { bars.minOfOrNull { it.value } ?: 0.0 }
+    val minVal = minOf(0.0, rawMin)
+    val maxVal = maxOf(0.0, rawMax)
+    val span = (maxVal - minVal).coerceAtLeast(1.0)
     val trackColor = MiuixTheme.colorScheme.secondaryContainer
+    val gridColor = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.8f)
+    val negativeColor = FinanceColors.expense
+    val currentOnSelect by rememberUpdatedState(onSelect)
 
     Column(modifier = modifier.fillMaxWidth()) {
         val activeBar = selectedIndex?.let { bars.getOrNull(it) }
         Text(
             text = activeBar?.let { "${it.label}：${formatMoney(it.value)}" } ?: "点击柱条查看单月汇总",
             style = MiuixTheme.textStyles.footnote1,
-            color = if (activeBar != null) barColor else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            color = if (activeBar != null) {
+                if (activeBar.value < 0) negativeColor else barColor
+            } else {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            },
         )
         Spacer(Modifier.height(10.dp))
         Canvas(
@@ -367,9 +407,9 @@ fun TallyBarChart(
                 .height(150.dp)
                 .pointerInput(bars) {
                     detectTapGestures { pos ->
-                        if (bars.isEmpty()) return@detectTapGestures
+                        if (bars.isEmpty() || size.width <= 0) return@detectTapGestures
                         val idx = ((pos.x / size.width) * bars.size).toInt().coerceIn(0, bars.lastIndex)
-                        onSelect(idx)
+                        currentOnSelect(idx)
                     }
                 },
         ) {
@@ -377,10 +417,18 @@ fun TallyBarChart(
             val slotW = size.width / bars.size
             val barW = (slotW * 0.56f).coerceAtMost(22.dp.toPx())
             val maxH = size.height - 6.dp.toPx()
+            val zeroY = (maxH * (maxVal / span).toFloat()).coerceIn(0f, maxH)
+
+            if (minVal < 0.0) {
+                drawLine(
+                    color = gridColor,
+                    start = Offset(0f, zeroY),
+                    end = Offset(size.width, zeroY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
 
             bars.forEachIndexed { idx, bar ->
-                val ratio = (bar.value / maxVal).toFloat().coerceIn(0f, 1f)
-                val barH = if (bar.value > 0) (maxH * ratio).coerceAtLeast(4.dp.toPx()) else 0f
                 val left = idx * slotW + (slotW - barW) / 2f
                 val isSelected = selectedIndex == idx
                 drawRoundRect(
@@ -389,11 +437,22 @@ fun TallyBarChart(
                     size = Size(barW, maxH),
                     cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                 )
-                if (barH > 0f) {
+                if (bar.value > 0.004) {
+                    val barH = (maxH * (bar.value / span).toFloat()).coerceAtLeast(4.dp.toPx())
+                    val top = (zeroY - barH).coerceAtLeast(0f)
                     drawRoundRect(
                         color = if (selectedIndex != null && !isSelected) barColor.copy(alpha = 0.35f) else barColor,
-                        topLeft = Offset(left, maxH - barH),
-                        size = Size(barW, barH),
+                        topLeft = Offset(left, top),
+                        size = Size(barW, (zeroY - top).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    )
+                } else if (bar.value < -0.004) {
+                    val barH = (maxH * (-bar.value / span).toFloat()).coerceAtLeast(4.dp.toPx())
+                    val clampedH = barH.coerceAtMost(maxH - zeroY)
+                    drawRoundRect(
+                        color = if (selectedIndex != null && !isSelected) negativeColor.copy(alpha = 0.35f) else negativeColor,
+                        topLeft = Offset(left, zeroY),
+                        size = Size(barW, clampedH.coerceAtLeast(1f)),
                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                     )
                 }
@@ -407,7 +466,7 @@ fun TallyBarChart(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = bar.label,
+                        text = bar.label.removeSuffix("月"),
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
@@ -419,7 +478,7 @@ fun TallyBarChart(
 }
 
 /**
- * 纯 Compose 原生年度消费热力图（12 个月横向滚动紧凑矩阵）。
+ * 纯 Compose Canvas 年度支出热力图（每月末级单 Canvas 绘制 + 点击月份回调，消除 366 节点卡顿与过小点击区域）。
  */
 @Composable
 fun TallyYearHeatmap(
@@ -433,6 +492,7 @@ fun TallyYearHeatmap(
     }
     val primary = MiuixTheme.colorScheme.primary
     val emptyColor = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+    val currentOnDayClick by rememberUpdatedState(onDayClick)
 
     Row(
         modifier = modifier
@@ -443,6 +503,12 @@ fun TallyYearHeatmap(
     ) {
         for (m in 1..12) {
             val ym = YearMonth.of(year, m)
+            val days = ym.lengthOfMonth()
+            val rows = (days + 6) / 7
+            val cellDp = 12.dp
+            val gapDp = 3.dp
+            val gridWidth = cellDp * 7 + gapDp * 6
+            val gridHeight = cellDp * rows + gapDp * (rows - 1)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "${m}月",
@@ -450,40 +516,49 @@ fun TallyYearHeatmap(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(Modifier.height(4.dp))
-                val days = ym.lengthOfMonth()
-                val rows = (days + 6) / 7
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (r in 0 until rows) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            for (c in 0 until 7) {
-                                val dayNum = r * 7 + c + 1
-                                if (dayNum > days) {
-                                    Spacer(Modifier.size(11.dp))
-                                } else {
-                                    val date = ym.atDay(dayNum)
-                                    val amount = dailyAmounts[date] ?: 0.0
-                                    val cellColor = if (amount <= 0.004) {
-                                        emptyColor
-                                    } else {
-                                        val norm = (amount / maxVal).toFloat().coerceIn(0f, 1f)
-                                        val alpha = when {
-                                            norm < 0.2f -> 0.22f
-                                            norm < 0.45f -> 0.45f
-                                            norm < 0.75f -> 0.70f
-                                            else -> 0.95f
-                                        }
-                                        primary.copy(alpha = alpha)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(11.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(cellColor)
-                                            .clickable { onDayClick(date) },
-                                    )
-                                }
+                Canvas(
+                    modifier = Modifier
+                        .size(width = gridWidth, height = gridHeight)
+                        .pointerInput(year, m) {
+                            detectTapGestures { offset ->
+                                val cellPx = cellDp.toPx()
+                                val gapPx = gapDp.toPx()
+                                val step = cellPx + gapPx
+                                val col = (offset.x / step).toInt().coerceIn(0, 6)
+                                val row = (offset.y / step).toInt().coerceIn(0, rows - 1)
+                                val dayNum = (row * 7 + col + 1).coerceIn(1, days)
+                                currentOnDayClick(ym.atDay(dayNum))
                             }
+                        },
+                ) {
+                    val cellPx = cellDp.toPx()
+                    val gapPx = gapDp.toPx()
+                    val step = cellPx + gapPx
+                    val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    for (dayNum in 1..days) {
+                        val idx = dayNum - 1
+                        val r = idx / 7
+                        val c = idx % 7
+                        val date = ym.atDay(dayNum)
+                        val amount = dailyAmounts[date] ?: 0.0
+                        val cellColor = if (amount <= 0.004) {
+                            emptyColor
+                        } else {
+                            val norm = (amount / maxVal).toFloat().coerceIn(0f, 1f)
+                            val alpha = when {
+                                norm < 0.2f -> 0.22f
+                                norm < 0.45f -> 0.45f
+                                norm < 0.75f -> 0.70f
+                                else -> 0.95f
+                            }
+                            primary.copy(alpha = alpha)
                         }
+                        drawRoundRect(
+                            color = cellColor,
+                            topLeft = Offset(c * step, r * step),
+                            size = Size(cellPx, cellPx),
+                            cornerRadius = radius,
+                        )
                     }
                 }
             }

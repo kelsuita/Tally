@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -30,11 +31,12 @@ import androidx.compose.animation.core.tween
 /** Miuix 官方规范：宽屏窗口判定（宽度 >= 840dp，或宽度 >= 600dp 且高宽比 < 1.2）。 */
 @Composable
 fun isMiuixWideWindow(): Boolean {
+    val dpSize = LocalWindowInfo.current.containerDpSize
     val config = LocalConfiguration.current
-    val width = config.screenWidthDp
-    val height = config.screenHeightDp
-    if (width <= 0 || height <= 0) return false
-    return width >= 840 || (width >= 600 && height.toFloat() / width.toFloat() < 1.2f)
+    val width = if (dpSize.width > 0.dp) dpSize.width.value else config.screenWidthDp.toFloat()
+    val height = if (dpSize.height > 0.dp) dpSize.height.value else config.screenHeightDp.toFloat()
+    if (width <= 0f || height <= 0f) return false
+    return width >= 840f || (width >= 600f && height / width < 1.2f)
 }
 
 /**

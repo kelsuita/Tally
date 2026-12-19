@@ -7,15 +7,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,8 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.AssetAccount
@@ -47,6 +58,9 @@ import com.example.budgetapp.ui.components.formatCompactMoney
 import com.example.budgetapp.ui.components.formatDateHeader
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.components.formatMonthYear
+import com.example.budgetapp.ui.components.isCountableExpense
+import com.example.budgetapp.ui.components.isCountableIncome
+import com.example.budgetapp.ui.components.rememberSingleLineRemark
 import com.example.budgetapp.ui.components.txAssetName
 import com.example.budgetapp.ui.components.txDisplayRemark
 import com.example.budgetapp.ui.components.txLocalDate
@@ -57,22 +71,23 @@ import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
+import com.example.budgetapp.ui.theme.LocalShellBackdrop
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.util.TagManager
-import com.example.budgetapp.util.ThemeConfig
 import java.time.LocalDate
 import java.time.YearMonth
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -91,21 +106,23 @@ fun DetailsPage(
     onEditRecord: (Transaction) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scrollBehavior = MiuixScrollBehavior()
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
+    val shellBackdrop = LocalShellBackdrop.current ?: LocalPageBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) pageBackdrop else null
-    val singleLineRemark = remember { ThemeConfig.isSingleLineRemarkEnabled(context) }
+    val singleLineRemark = rememberSingleLineRemark()
+    val filterScrollState = rememberScrollState()
 
     var periodMode by rememberSaveable { mutableIntStateOf(0) } // 0=按月, 1=按年, 2=全部
     var currentMonth by remember { mutableStateOf(YearMonth.now()) }
     var currentYear by rememberSaveable { mutableIntStateOf(LocalDate.now().year) }
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    val searchState = rememberTextFieldState()
+    val searchQuery = searchState.text.toString()
 
     var showFilterSheet by remember { mutableStateOf(false) }
     var filterType by remember { mutableIntStateOf(-1) } // -1=全部, 0=支出, 1=收入, 2=转账
@@ -160,13 +177,13 @@ fun DetailsPage(
         }
         when (sortMode) {
             1 -> list.sortedBy { it.date }
-            2 -> list.sortedByDescending { it.amount }
+            2 -> list.sortedByDescending { if (it.type == 0) it.effectiveAmount else it.amount }
             else -> list.sortedByDescending { it.date }
         }
     }
 
-    val periodIncome = remember(filtered) { filtered.filter { it.type == 1 }.sumOf { it.amount } }
-    val periodExpense = remember(filtered) { filtered.filter { it.type == 0 }.sumOf { it.effectiveAmount } }
+    val periodIncome = remember(filtered) { filtered.filter { it.isCountableIncome() }.sumOf { it.amount } }
+    val periodExpense = remember(filtered) { filtered.filter { it.isCountableExpense() }.sumOf { it.effectiveAmount } }
 
     val groupedByDate = remember(filtered, sortMode) {
         if (sortMode == 2) {
@@ -183,6 +200,12 @@ fun DetailsPage(
     CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = if (bottomClearance > 0.dp) {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        } else {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        },
         topBar = {
             TallyTopAppBar(
                 title = "明细",
@@ -220,11 +243,12 @@ fun DetailsPage(
         },
     ) { innerPadding ->
         val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
+        Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
-                .layerBackdrop(pageBackdrop)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -240,32 +264,27 @@ fun DetailsPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    SearchBar(
-                        inputField = {
-                            InputField(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                onSearch = { searchExpanded = false },
-                                expanded = searchExpanded,
-                                onExpandedChange = { searchExpanded = it },
-                                label = "搜索分类、备注、标签或金额",
-                            )
+                    TextField(
+                        state = searchState,
+                        label = "搜索分类、备注、标签或金额",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        onKeyboardAction = { focusManager.clearFocus() },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchState.edit { replace(0, length, "") } },
+                                ) {
+                                    Icon(
+                                        imageVector = TallyIcons.Close,
+                                        contentDescription = "清空搜索",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         },
-                        expanded = searchExpanded,
-                        onExpandedChange = { searchExpanded = it },
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                text = "实时匹配 ${filtered.size} 笔账单",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -395,25 +414,25 @@ fun DetailsPage(
                     }
                 }
             } else if (sortMode == 2) {
-                item(key = "sorted_amount_card") {
+                item(key = "sorted_amount_title") {
                     SmallTitle(text = "按金额降序")
+                }
+                itemsIndexed(
+                    items = filtered,
+                    key = { _, tx -> "amt_${tx.id}" },
+                ) { _, tx ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
+                            .padding(bottom = 8.dp),
                     ) {
-                        filtered.forEachIndexed { idx, tx ->
-                            TransactionItemRow(
-                                tx = tx,
-                                assetName = txAssetName(tx, assetsById),
-                                singleLineRemark = singleLineRemark,
-                                onClick = { onEditRecord(tx) },
-                            )
-                            if (idx < filtered.lastIndex) {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                            }
-                        }
+                        TransactionItemRow(
+                            tx = tx,
+                            assetName = txAssetName(tx, assetsById),
+                            singleLineRemark = singleLineRemark,
+                            onClick = { onEditRecord(tx) },
+                        )
                     }
                 }
             } else {
@@ -421,8 +440,8 @@ fun DetailsPage(
                     items = groupedByDate,
                     key = { (date, _) -> date.toEpochDay() },
                 ) { (date, list) ->
-                    val dExp = list.filter { it.type == 0 }.sumOf { it.effectiveAmount }
-                    val dInc = list.filter { it.type == 1 }.sumOf { it.amount }
+                    val dExp = list.filter { it.isCountableExpense() }.sumOf { it.effectiveAmount }
+                    val dInc = list.filter { it.isCountableIncome() }.sumOf { it.amount }
                     val title = buildString {
                         append(formatDateHeader(date))
                         if (dExp > 0.0 || dInc > 0.0) {
@@ -454,19 +473,20 @@ fun DetailsPage(
                 }
             }
         }
-    }
-
-    // 多维筛选抽屉
+    // 多维筛选抽屉（位于 Scaffold 内，采样全窗 shellBackdrop）
     TallyBottomSheet(
         show = showFilterSheet,
         title = "筛选与排序",
+        backdropOverride = shellBackdrop,
+        scrollOffset = { filterScrollState.value.toFloat() },
         onDismissRequest = { showFilterSheet = false },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(filterScrollState)
                 .padding(innerPadding)
+                .navigationBarsPadding()
                 .padding(horizontal = 4.dp),
         ) {
             SmallTitle(text = "排序方式")
@@ -636,6 +656,8 @@ fun DetailsPage(
             Spacer(Modifier.height(16.dp))
         }
     }
+        }
+    }
     }
 }
 
@@ -658,6 +680,7 @@ private fun DetailsSummaryCol(
             style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
             color = color,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

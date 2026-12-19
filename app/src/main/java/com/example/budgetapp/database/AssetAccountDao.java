@@ -13,6 +13,12 @@ public interface AssetAccountDao {
     @Insert
     void insert(AssetAccount account);
 
+    @Insert
+    long insertAndGetId(AssetAccount account);
+
+    @Query("DELETE FROM asset_accounts")
+    void deleteAll();
+
     @Delete
     void delete(AssetAccount account);
 

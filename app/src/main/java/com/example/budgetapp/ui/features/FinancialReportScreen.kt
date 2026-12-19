@@ -66,11 +66,16 @@ fun FinancialReportScreen(
     var ym by remember { mutableStateOf(YearMonth.now()) }
     var year by remember { mutableIntStateOf(LocalDate.now().year) }
     var report by remember { mutableStateOf<FinancialReportGenerator.ReportData?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var retryTick by remember { mutableIntStateOf(0) }
     var aiComment by remember { mutableStateOf<String?>(null) }
     var requestingAi by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isYearly, ym, year) {
-        val data = withContext(Dispatchers.IO) {
+    LaunchedEffect(isYearly, ym, year, retryTick) {
+        isLoading = true
+        loadError = null
+        val res = withContext(Dispatchers.IO) {
             runCatching {
                 FinancialReportGenerator.generate(
                     context,
@@ -78,10 +83,17 @@ fun FinancialReportScreen(
                     if (isYearly) year else ym.year,
                     if (isYearly) 1 else ym.monthValue,
                 )
-            }.getOrNull()
+            }
         }
-        report = data
-        aiComment = data?.let { FinancialReportGenerator.getCachedAiComment(context, it.periodKey) }
+        isLoading = false
+        res.onSuccess { data ->
+            report = data
+            aiComment = FinancialReportGenerator.getCachedAiComment(context, data.periodKey)
+        }.onFailure { err ->
+            report = null
+            aiComment = null
+            loadError = err.message ?: "生成报告失败"
+        }
     }
 
     TallySecondaryScaffold(
@@ -106,7 +118,7 @@ fun FinancialReportScreen(
         )
 
         val r = report
-        if (r == null) {
+        if (isLoading) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -118,6 +130,30 @@ fun FinancialReportScreen(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(20.dp),
                 )
+            }
+        } else if (loadError != null || r == null) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "报告加载失败：${loadError.orEmpty()}",
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                    Button(
+                        onClick = { retryTick++ },
+                        colors = primaryButtonColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("重试", style = MiuixTheme.textStyles.button)
+                    }
+                }
             }
         } else if (!r.hasData) {
             Card(
@@ -150,7 +186,7 @@ fun FinancialReportScreen(
                         ReportMetric("净结余", formatMoney(r.netBalance, signed = true), MiuixTheme.colorScheme.onSurface, Modifier.weight(1f))
                         ReportMetric(
                             "储蓄率",
-                            r.savingsRate?.let { String.format(Locale.CHINA, "%.1f%%", it * 100.0) } ?: "--",
+                            r.savingsRate?.let { String.format(Locale.CHINA, "%.1f%%", it) } ?: "--",
                             progressAccent(),
                             Modifier.weight(1f),
                         )
@@ -262,15 +298,18 @@ fun FinancialReportScreen(
                     }
                     Button(
                         onClick = {
+                            val targetReport = r
+                            val requestedKey = targetReport.periodKey
                             scope.launch {
                                 requestingAi = true
                                 val res = withContext(Dispatchers.IO) {
-                                    FinancialReportGenerator.requestAiComment(context, r)
+                                    FinancialReportGenerator.requestAiComment(context, targetReport)
                                 }
                                 requestingAi = false
                                 res.onSuccess { text ->
-                                    aiComment = text
-                                    FinancialReportGenerator.saveCachedAiComment(context, r.periodKey, text)
+                                    if (report?.periodKey == requestedKey) {
+                                        aiComment = text
+                                    }
                                     notify("已生成 AI 点评")
                                 }.onFailure { err ->
                                     notify("生成失败：${err.message}")

@@ -3,6 +3,7 @@ package com.example.budgetapp.ui.theme
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -41,6 +42,7 @@ internal val LocalBlurActive = staticCompositionLocalOf { false }
 internal val LocalGlassActive = staticCompositionLocalOf { false }
 internal val LocalIsDarkTheme = staticCompositionLocalOf { false }
 internal val LocalPageBackground = staticCompositionLocalOf { Color.Unspecified }
+internal val LocalShellBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 internal val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 internal val LocalLiquidBackdrop = staticCompositionLocalOf<LiquidBackdrop?> { null }
 
@@ -175,7 +177,16 @@ fun TallyTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            var ctx: Context? = view.context
+            var activity: Activity? = null
+            while (ctx is ContextWrapper) {
+                if (ctx is Activity) {
+                    activity = ctx
+                    break
+                }
+                ctx = ctx.baseContext
+            }
+            val window = activity?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !isDark
                 isAppearanceLightNavigationBars = !isDark

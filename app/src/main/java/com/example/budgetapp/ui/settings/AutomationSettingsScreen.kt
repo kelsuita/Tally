@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.budgetapp.vector.BgeEmbedder
+import com.example.budgetapp.vector.VectorLearningQueue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.budgetapp.a11y.A11yRuleRepository
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
@@ -74,13 +82,27 @@ fun AutomationSettingsScreen(
     var xiaoAiFallbackAi by remember { mutableStateOf(XiaoAiHookConfig.isFallbackAiEnabled(context)) }
     var xiaoAiFallbackSilent by remember { mutableStateOf(XiaoAiHookConfig.isFallbackAiSilent(context)) }
     val xiaoAiActive = remember { runCatching { XiaoAiHookConfig.isModuleActive() }.getOrDefault(false) }
-    val hyperOsVersion = remember { runCatching { XiaoAiHookConfig.getHyperOsVersion() }.getOrDefault("未知") }
+    val hyperOsVersion = remember {
+        runCatching { XiaoAiHookConfig.getHyperOsVersion() }.getOrDefault("").ifBlank { "未知" }
+    }
 
     var vecEnabled by remember { mutableStateOf(VectorConfig.isEnabled(context)) }
     var vecSub by remember { mutableStateOf(VectorConfig.predictSubEnabled(context)) }
     var vecLearnLocal by remember { mutableStateOf(VectorConfig.learnLocalTx(context)) }
     var vecLearnBg by remember { mutableStateOf(VectorConfig.learnBackgroundSave(context)) }
-    val vecReady = remember { VectorConfig.isModelReady(context) }
+    var vecReady by remember { mutableStateOf(VectorConfig.isModelReady(context)) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                a11yRunning = runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)
+                vecReady = VectorConfig.isModelReady(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var showLogsSheet by remember { mutableStateOf(false) }
     var logs by remember { mutableStateOf<List<AutoTrackLogManager.LogEntry>>(emptyList()) }
@@ -89,6 +111,66 @@ fun AutomationSettingsScreen(
         title = "自动化与小爱",
         onBack = onBack,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            TallyBottomSheet(
+                show = showLogsSheet,
+                title = "运行日志（最近 60 条）",
+                onDismissRequest = { showLogsSheet = false },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    TextButton(
+                        text = "清空日志",
+                        onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    AutoTrackLogManager.clearLogs(context)
+                                }
+                                logs = emptyList()
+                                notify("已清空日志")
+                            }
+                        },
+                        colors = ButtonDefaults.textButtonColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (logs.isEmpty()) {
+                        Text(
+                            text = "暂无日志记录",
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    } else {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            logs.forEachIndexed { idx, entry ->
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "${entry.time} · ${entry.level} · ${entry.module}",
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = if (entry.isError) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = entry.message.orEmpty(),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (idx < logs.lastIndex) {
+                                    HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        },
     ) { _ ->
         SmallTitle(text = "无障碍自动记账")
         Card(
@@ -168,8 +250,13 @@ fun AutomationSettingsScreen(
                 title = "查看运行与抓取日志",
                 summary = "排查无障碍、小爱劫持与向量推理问题",
                 onClick = {
-                    logs = AutoTrackLogManager.getLogs(context, null).takeLast(60).reversed()
-                    showLogsSheet = true
+                    scope.launch {
+                        logs = withContext(Dispatchers.IO) {
+                            runCatching { AutoTrackLogManager.getLogs(context, null).takeLast(60).reversed() }
+                                .getOrDefault(emptyList())
+                        }
+                        showLogsSheet = true
+                    }
                 },
             )
         }
@@ -262,6 +349,11 @@ fun AutomationSettingsScreen(
                 onCheckedChange = {
                     vecEnabled = it
                     VectorConfig.setEnabled(context, it)
+                    if (it) {
+                        runCatching { BgeEmbedder.get(context).warmUpAsync() }
+                        runCatching { VectorLearningQueue.get(context).resumePending() }
+                        notify("正在后台初始化 BGE 向量模型")
+                    }
                 },
             )
             HorizontalDivider()
@@ -294,61 +386,6 @@ fun AutomationSettingsScreen(
                     VectorConfig.setLearnBackgroundSave(context, it)
                 },
             )
-        }
-    }
-
-    TallyBottomSheet(
-        show = showLogsSheet,
-        title = "运行日志（最近 60 条）",
-        onDismissRequest = { showLogsSheet = false },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp),
-        ) {
-            TextButton(
-                text = "清空日志",
-                onClick = {
-                    AutoTrackLogManager.clearLogs(context)
-                    logs = emptyList()
-                    notify("已清空日志")
-                },
-                colors = ButtonDefaults.textButtonColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            if (logs.isEmpty()) {
-                Text(
-                    text = "暂无日志记录",
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(16.dp),
-                )
-            } else {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    logs.forEachIndexed { idx, entry ->
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "${entry.time} · ${entry.level} · ${entry.module}",
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = if (entry.isError) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = entry.message.orEmpty(),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
-                        if (idx < logs.lastIndex) {
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

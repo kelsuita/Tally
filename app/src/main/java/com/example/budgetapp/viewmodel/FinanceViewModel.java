@@ -487,6 +487,26 @@ public class FinanceViewModel extends AndroidViewModel {
         });
     }
 
+    /**
+     * 事务化保存/更新储蓄目标，避免多线程竞态导致优先目标状态错乱。
+     */
+    public void saveGoal(Goal goal, boolean clearOtherPriorities) {
+        if (goal == null) return;
+        AppDatabase.databaseWriteExecutor.execute(() -> {
+            database.runInTransaction(() -> {
+                if (clearOtherPriorities) {
+                    goalDao.clearPriorities();
+                }
+                if (goal.id > 0) {
+                    goalDao.update(goal);
+                } else {
+                    goalDao.insert(goal);
+                }
+            });
+            com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
+        });
+    }
+
     // ================= 业务逻辑：撤回与自动续费 =================
 
     /**
@@ -496,9 +516,16 @@ public class FinanceViewModel extends AndroidViewModel {
      */
     public void revokeTransaction(Transaction transaction, int targetAssetId) {
         AppDatabase.databaseWriteExecutor.execute(() -> {
+            final boolean[] revoked = {false};
             database.runInTransaction(() -> {
+                // 0. 幂等校验：防止双击或并发撤回导致双倍退回资产余额
+                Transaction existing = transactionDao.getByIdSync(transaction.id);
+                if (existing == null) {
+                    return;
+                }
                 // 1. 删除交易流水
-                transactionDao.delete(transaction);
+                transactionDao.delete(existing);
+                revoked[0] = true;
 
                 // 2. 撤回己方支付账户余额 (如微信、支付宝)
                 if (targetAssetId != 0) {
@@ -568,8 +595,10 @@ public class FinanceViewModel extends AndroidViewModel {
                     }
                 }
             });
-            com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
-            notifyWidgetUpdate(); // 【新增】撤回完成后通知刷新
+            if (revoked[0]) {
+                com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
+                notifyWidgetUpdate(); // 【新增】撤回完成后通知刷新
+            }
         });
     }
 
@@ -655,7 +684,7 @@ public class FinanceViewModel extends AndroidViewModel {
             final boolean[] ok = {false};
             database.runInTransaction(() -> {
                 Transaction tx = transactionDao.getByIdSync(txId);
-                if (tx == null || tx.type != 0 || deltaAmount <= 0.004) {
+                if (tx == null || tx.type != 0 || !Double.isFinite(deltaAmount) || deltaAmount <= 0.004) {
                     return;
                 }
                 double remaining = tx.getRemainingReimbursableAmount();
@@ -678,7 +707,7 @@ public class FinanceViewModel extends AndroidViewModel {
                     tx.reimburseAssetId = targetAssetId;
                     AssetAccount asset = assetDao.getAssetByIdSync(targetAssetId);
                     if (asset != null) {
-                        if (asset.type == 0) {
+                        if (asset.type == 0 || asset.type == 3) {
                             asset.amount += actualDelta;
                         } else if (asset.type == 1 || asset.type == 2) {
                             asset.amount = Math.max(0.0, asset.amount - actualDelta);
@@ -788,121 +817,102 @@ public class FinanceViewModel extends AndroidViewModel {
      * 资产转移：处理余额增减（包含优惠逻辑和货币转换），并生成一条转账记录
      */
     public void transferAsset(AssetAccount fromAccount, AssetAccount toAccount, double amount, double discount, String note) {
+        if (fromAccount == null || toAccount == null || fromAccount.id == toAccount.id) return;
+        if (!Double.isFinite(amount) || !Double.isFinite(discount) || amount <= 0.0 || amount - discount <= 0.0) return;
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            // 实际扣款金额 = 设定转账金额 - 优惠金额
-            double actualDeduct = amount - discount;
+            final boolean[] transferred = {false};
+            database.runInTransaction(() -> {
+                AssetAccount freshFrom = assetDao.getAssetByIdSync(fromAccount.id);
+                AssetAccount freshTo = assetDao.getAssetByIdSync(toAccount.id);
+                if (freshFrom == null || freshTo == null) return;
+                // 实际扣款金额 = 设定转账金额 - 优惠金额 (手续费以负 discount 传入)
+                double actualDeduct = amount - discount;
+                String safeNote = note != null ? note : "";
 
-            // 【新增】货币转换逻辑
-            SharedPreferences prefs = getApplication().getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE);
-            boolean isCurrencyEnabled = prefs.getBoolean("enable_currency", false);
-            boolean singleCurrencyMode = prefs.getBoolean("single_currency_mode", false);
-            
-            // 如果启用了货币功能且开启了统一货币模式，需要进行汇率转换
-            if (isCurrencyEnabled && singleCurrencyMode) {
-                String fromCurrencySymbol = (fromAccount.currencySymbol != null && !fromAccount.currencySymbol.isEmpty()) 
-                    ? fromAccount.currencySymbol : "¥";
-                String toCurrencySymbol = (toAccount.currencySymbol != null && !toAccount.currencySymbol.isEmpty()) 
-                    ? toAccount.currencySymbol : "¥";
-                
-                String fromCurrencyCode = getCurrencyCode(fromCurrencySymbol);
-                String toCurrencyCode = getCurrencyCode(toCurrencySymbol);
-                
-                // 如果转出和转入账户的货币不同，需要进行汇率转换
-                if (!fromCurrencyCode.equals(toCurrencyCode)) {
-                    // 使用汇率管理器进行同步转换
-                    // 注意：这里使用简化处理，实际应该异步处理并在UI层显示转换结果
-                    // 但考虑到 ViewModel 已经在后台线程执行，我们直接同步获取缓存汇率
-                    com.example.budgetapp.util.ExchangeRateManager rateManager = 
-                        new com.example.budgetapp.util.ExchangeRateManager(getApplication());
-                    
-                    // 从缓存获取汇率（这里使用简化逻辑，假设缓存已存在）
-                    // 实际转账金额按汇率转换
-                    double convertedAmount = convertAmountSync(rateManager, amount, fromCurrencyCode, toCurrencyCode);
-                    double convertedDiscount = convertAmountSync(rateManager, discount, fromCurrencyCode, toCurrencyCode);
-                    double convertedActualDeduct = convertedAmount - convertedDiscount;
-                    
-                    // 1. 处理转出账户余额 (以转出币种的实际扣款金额计算)
-                    if (fromAccount.type == 1) {
-                        fromAccount.amount += actualDeduct;
-                    } else {
-                        fromAccount.amount -= actualDeduct;
+                // 货币转换逻辑
+                SharedPreferences prefs = getApplication().getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE);
+                boolean isCurrencyEnabled = prefs.getBoolean("enable_currency", false);
+                boolean singleCurrencyMode = prefs.getBoolean("single_currency_mode", false);
+
+                if (isCurrencyEnabled && singleCurrencyMode) {
+                    String fromCurrencySymbol = (freshFrom.currencySymbol != null && !freshFrom.currencySymbol.isEmpty())
+                        ? freshFrom.currencySymbol : "¥";
+                    String toCurrencySymbol = (freshTo.currencySymbol != null && !freshTo.currencySymbol.isEmpty())
+                        ? freshTo.currencySymbol : "¥";
+
+                    String fromCurrencyCode = getCurrencyCode(fromCurrencySymbol);
+                    String toCurrencyCode = getCurrencyCode(toCurrencySymbol);
+
+                    if (!fromCurrencyCode.equals(toCurrencyCode)) {
+                        com.example.budgetapp.util.ExchangeRateManager rateManager =
+                            new com.example.budgetapp.util.ExchangeRateManager(getApplication());
+                        double convertedAmount = convertAmountSync(rateManager, amount, fromCurrencyCode, toCurrencyCode);
+                        if (freshFrom.type == 1) {
+                            freshFrom.amount += actualDeduct;
+                        } else {
+                            freshFrom.amount -= actualDeduct;
+                        }
+                        if (freshTo.type == 1) {
+                            freshTo.amount -= convertedAmount;
+                        } else {
+                            freshTo.amount += convertedAmount;
+                        }
+                        assetDao.update(freshFrom);
+                        assetDao.update(freshTo);
+                        Transaction transaction = new Transaction();
+                        transaction.amount = actualDeduct;
+                        transaction.type = 2;
+                        transaction.category = "资产互转";
+                        String noteContent = freshFrom.name + "(" + fromCurrencySymbol + String.format("%.2f", amount) + ") -> "
+                            + freshTo.name + "(" + toCurrencySymbol + String.format("%.2f", convertedAmount) + ")";
+                        if (discount > 0) {
+                            noteContent += " (优惠:" + discount + ")";
+                        } else if (discount < 0) {
+                            noteContent += " (手续费:" + (-discount) + ")";
+                        }
+                        transaction.note = noteContent + (safeNote.isEmpty() ? "" : " | 备注: " + safeNote);
+                        transaction.date = System.currentTimeMillis();
+                        transaction.assetId = freshFrom.id;
+                        com.example.budgetapp.util.TagManager.autoPopulateTagsIfNeeded(getApplication(), transaction);
+                        transactionDao.insert(transaction);
+                        transferred[0] = true;
+                        return;
                     }
-
-                    // 2. 处理转入账户余额 (以转入币种的转换后金额计算)
-                    if (toAccount.type == 1) {
-                        toAccount.amount -= convertedAmount;
-                    } else {
-                        toAccount.amount += convertedAmount;
-                    }
-
-                    // 更新数据库中的资产信息
-                    assetDao.update(fromAccount);
-                    assetDao.update(toAccount);
-
-                    // 3. 生成对应的账单明细
-                    Transaction transaction = new Transaction();
-                    transaction.amount = actualDeduct; // 账单记录实际支出的金额（转出币种）
-                    transaction.type = 2; // 转账
-                    transaction.category = "资产互转";
-
-                    String noteContent = fromAccount.name + "(" + fromCurrencySymbol + String.format("%.2f", amount) + ") -> " 
-                                       + toAccount.name + "(" + toCurrencySymbol + String.format("%.2f", convertedAmount) + ")";
-                    if (discount > 0) {
-                        noteContent += " (优惠:" + discount + ")";
-                    }
-                    transaction.note = noteContent + (note.isEmpty() ? "" : " | 备注: " + note);
-                    transaction.date = System.currentTimeMillis();
-                    transaction.assetId = fromAccount.id;
-
-                    com.example.budgetapp.util.TagManager.autoPopulateTagsIfNeeded(getApplication(), transaction);
-                transactionDao.insert(transaction);
-                    com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
-                    notifyWidgetUpdate();
-                    return;
                 }
+
+                if (freshFrom.type == 1) {
+                    freshFrom.amount += actualDeduct;
+                } else {
+                    freshFrom.amount -= actualDeduct;
+                }
+                if (freshTo.type == 1) {
+                    freshTo.amount -= amount;
+                } else {
+                    freshTo.amount += amount;
+                }
+                assetDao.update(freshFrom);
+                assetDao.update(freshTo);
+
+                Transaction transaction = new Transaction();
+                transaction.amount = actualDeduct;
+                transaction.type = 2;
+                transaction.category = "资产互转";
+                String noteContent = freshFrom.name + " -> " + freshTo.name;
+                if (discount > 0) {
+                    noteContent += " (账单:" + amount + " 优惠:" + discount + ")";
+                } else if (discount < 0) {
+                    noteContent += " (账单:" + amount + " 手续费:" + (-discount) + ")";
+                }
+                transaction.note = noteContent + (safeNote.isEmpty() ? "" : " | 备注: " + safeNote);
+                transaction.date = System.currentTimeMillis();
+                transaction.assetId = freshFrom.id;
+                transactionDao.insert(transaction);
+                transferred[0] = true;
+            });
+            if (transferred[0]) {
+                com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
+                notifyWidgetUpdate();
             }
-            
-            // 【原有逻辑】：相同货币或未启用货币转换
-            // 1. 处理转出账户余额 (以实际扣款金额计算)
-            if (fromAccount.type == 1) {
-                // 从负债账户转出（例如用信用卡取现借出），意味着负债增加
-                fromAccount.amount += actualDeduct;
-            } else {
-                // 从资产(0)、借出(2)、理财(3)转出，余额减少
-                fromAccount.amount -= actualDeduct;
-            }
-
-            // 2. 处理转入账户余额 (目标账户全额入账或全额抵扣负债)
-            if (toAccount.type == 1) {
-                // 转入负债账户（例如还信用卡），负债减少目标全额
-                toAccount.amount -= amount;
-            } else {
-                // 转入资产(0)、借出(2)、理财(3)，余额增加全额
-                toAccount.amount += amount;
-            }
-
-            // 更新数据库中的资产信息
-            assetDao.update(fromAccount);
-            assetDao.update(toAccount);
-
-            // 3. 生成对应的账单明细
-            Transaction transaction = new Transaction();
-            transaction.amount = actualDeduct; // 账单记录实际支出的金额
-            transaction.type = 2; // 转账
-            transaction.category = "资产互转";
-
-            String noteContent = fromAccount.name + " -> " + toAccount.name;
-            // 如果存在优惠，在备注里标明原单金额和优惠
-            if (discount > 0) {
-                noteContent += " (账单:" + amount + " 优惠:" + discount + ")";
-            }
-            transaction.note = noteContent + (note.isEmpty() ? "" : " | 备注: " + note);
-            transaction.date = System.currentTimeMillis();
-            transaction.assetId = fromAccount.id; // 关联转出账户
-
-            transactionDao.insert(transaction);
-            com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
-            notifyWidgetUpdate();
         });
     }
     
@@ -1099,7 +1109,7 @@ public class FinanceViewModel extends AndroidViewModel {
             long newId = ledgerDao.insert(entity);
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
             if (onCreated != null) {
-                onCreated.accept(newId);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> onCreated.accept(newId));
             }
         });
     }
@@ -1207,7 +1217,7 @@ public class FinanceViewModel extends AndroidViewModel {
                 notifyWidgetUpdate();
             }
             if (onResult != null) {
-                onResult.accept(errorMsg[0]);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> onResult.accept(errorMsg[0]));
             }
         });
     }
@@ -1238,7 +1248,7 @@ public class FinanceViewModel extends AndroidViewModel {
             });
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
             if (onCreated != null) {
-                onCreated.accept(createdId[0]);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> onCreated.accept(createdId[0]));
             }
         });
     }
@@ -1292,7 +1302,7 @@ public class FinanceViewModel extends AndroidViewModel {
             com.example.budgetapp.aa.AaSyncEngine.enqueueMemberChangeAndPush(getApplication(), ledgerId, member);
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
             if (onCreated != null) {
-                onCreated.accept(member.memberId);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> onCreated.accept(member.memberId));
             }
         });
     }

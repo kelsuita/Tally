@@ -1,5 +1,7 @@
 package com.example.budgetapp.ui.components
 
+import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -16,9 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +43,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.round
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -44,26 +53,48 @@ private val MONTH_YEAR_FMT = DateTimeFormatter.ofPattern("yyyy年M月", Locale.C
 private val WEEKDAY_CN = arrayOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 fun formatMoney(amount: Double, symbol: String = "¥", signed: Boolean = false): String {
+    val safe = if (amount.isFinite()) amount else 0.0
     val cleanSymbol = symbol.ifBlank { "¥" }
-    val formatted = String.format(Locale.CHINA, "%.2f", abs(amount))
+    val formatted = String.format(Locale.CHINA, "%.2f", abs(safe))
     val sign = when {
-        amount < -0.0001 -> "-"
-        signed && amount > 0.0001 -> "+"
+        safe < -0.0001 -> "-"
+        signed && safe > 0.0001 -> "+"
         else -> ""
     }
     return "$sign$cleanSymbol$formatted"
 }
 
 fun formatCompactMoney(amount: Double, symbol: String = "¥"): String {
-    val cleanSymbol = symbol.ifBlank { "¥" }
-    val absVal = abs(amount)
-    val prefix = if (amount < -0.0001) "-" else ""
+    val safe = if (amount.isFinite()) amount else 0.0
+    val absVal = abs(safe)
+    val prefix = if (safe < -0.0001) "-" else ""
     return when {
-        absVal >= 100000.0 -> String.format(Locale.CHINA, "%s%s%.1fw", prefix, cleanSymbol, absVal / 10000.0)
-        absVal >= 10000.0 -> String.format(Locale.CHINA, "%s%s%.2fw", prefix, cleanSymbol, absVal / 10000.0)
-        absVal % 1.0 == 0.0 -> String.format(Locale.CHINA, "%s%s%.0f", prefix, cleanSymbol, absVal)
-        else -> String.format(Locale.CHINA, "%s%s%.1f", prefix, cleanSymbol, absVal)
+        absVal >= 100000.0 -> String.format(Locale.CHINA, "%s%s%.1fw", prefix, symbol, absVal / 10000.0)
+        absVal >= 10000.0 -> String.format(Locale.CHINA, "%s%s%.2fw", prefix, symbol, absVal / 10000.0)
+        abs(absVal - round(absVal)) < 0.005 -> String.format(Locale.CHINA, "%s%s%.0f", prefix, symbol, absVal)
+        else -> String.format(Locale.CHINA, "%s%s%.1f", prefix, symbol, absVal)
     }
+}
+
+fun Transaction.isCountableExpense(): Boolean = isSettled && type == 0 && category != "资产互转"
+
+fun Transaction.isCountableIncome(): Boolean = isSettled && type == 1 && category != "资产互转"
+
+@Composable
+fun rememberSingleLineRemark(): Boolean {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences(ThemeConfig.PREFS_NAME, Context.MODE_PRIVATE) }
+    var value by remember(prefs) { mutableStateOf(prefs.getBoolean(ThemeConfig.KEY_SINGLE_LINE_REMARK, false)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == ThemeConfig.KEY_SINGLE_LINE_REMARK) {
+                value = sp.getBoolean(ThemeConfig.KEY_SINGLE_LINE_REMARK, false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return value
 }
 
 fun formatMonthYear(month: YearMonth): String = month.format(MONTH_YEAR_FMT)
@@ -254,7 +285,11 @@ fun TransactionItemRow(
 
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = "$prefix${formatMoney(displayAmount, tx.currencySymbol ?: "¥")}",
+                text = if (prefix.isNotEmpty()) {
+                    "$prefix${formatMoney(abs(displayAmount), tx.currencySymbol ?: "¥")}"
+                } else {
+                    formatMoney(displayAmount, tx.currencySymbol ?: "¥")
+                },
                 style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
                 color = amountColor,
                 maxLines = 1,

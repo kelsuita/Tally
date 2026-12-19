@@ -7,17 +7,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,12 +33,14 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallyDialog
+import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.ui.theme.primaryTextButtonColors
 import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import java.time.YearMonth
+import java.time.ZoneId
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -63,14 +67,22 @@ fun BudgetSettingSheet(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
     val monthAmountState = rememberTextFieldState()
+    val scrollState = rememberScrollState()
 
     var enabled by remember { mutableStateOf(false) }
     var detailed by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
     val categories = remember(show) { CategoryManager.getExpenseCategories(context) }
-    val categoryAmounts = remember { mutableStateMapOf<String, String>() }
+    val categoryStates = remember(categories) { categories.associateWith { TextFieldState() } }
 
-    LaunchedEffect(show, month) {
-        if (!show) return@LaunchedEffect
+    LaunchedEffect(show, month, categories) {
+        if (!show) {
+            submitting = false
+            return@LaunchedEffect
+        }
+        errorText = null
+        submitting = false
         enabled = prefs.getBoolean("is_budget_enabled", false)
         detailed = prefs.getBoolean("is_detailed_budget_enabled", false)
         val currentMonthBudget = prefs.getFloat(
@@ -78,24 +90,30 @@ fun BudgetSettingSheet(
             prefs.getFloat("monthly_budget", 0f),
         )
         monthAmountState.edit {
-            replace(0, length, if (currentMonthBudget > 0f) trimDouble(currentMonthBudget.toDouble()) else "")
+            val text = if (currentMonthBudget.isFinite() && currentMonthBudget > 0f) {
+                trimDouble(currentMonthBudget.toDouble())
+            } else {
+                ""
+            }
+            replace(0, length, text)
         }
-        categoryAmounts.clear()
         categories.forEach { cat ->
             val v = prefs.getFloat("budget_cat_$cat", 0f)
-            if (v > 0f) categoryAmounts[cat] = trimDouble(v.toDouble())
+            val txt = if (v.isFinite() && v > 0f) trimDouble(v.toDouble()) else ""
+            categoryStates[cat]?.edit { replace(0, length, txt) }
         }
     }
 
     TallyBottomSheet(
         show = show,
         title = "${month.year}年${month.monthValue}月预算",
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(innerPadding)
                 .padding(horizontal = 4.dp),
         ) {
@@ -154,42 +172,78 @@ fun BudgetSettingSheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         categories.forEach { cat ->
-                            val state = rememberTextFieldState(categoryAmounts[cat].orEmpty())
-                            LaunchedEffect(show, cat) {
-                                val raw = categoryAmounts[cat].orEmpty()
-                                state.edit { replace(0, length, raw) }
+                            key(cat) {
+                                val state = categoryStates.getValue(cat)
+                                TextField(
+                                    state = state,
+                                    label = cat,
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
-                            LaunchedEffect(state.text) {
-                                categoryAmounts[cat] = state.text.toString()
-                            }
-                            TextField(
-                                state = state,
-                                label = cat,
-                                useLabelAsPlaceholder = true,
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
             }
 
+            if (errorText != null) {
+                Text(
+                    text = errorText.orEmpty(),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
+
             Button(
+                enabled = !submitting,
                 onClick = {
+                    if (!show || submitting) return@Button
                     val editor = prefs.edit()
                         .putBoolean("is_budget_enabled", enabled)
                         .putBoolean("is_detailed_budget_enabled", detailed)
-                    if (!detailed) {
-                        val valFloat = monthAmountState.text.toString().trim().toFloatOrNull()?.coerceAtLeast(0f) ?: 0f
-                        editor.putFloat("budget_${month.year}_${month.monthValue}", valFloat)
-                        editor.putFloat("monthly_budget", valFloat)
-                    } else {
-                        categories.forEach { cat ->
-                            val v = categoryAmounts[cat]?.trim()?.toFloatOrNull()?.coerceAtLeast(0f) ?: 0f
-                            editor.putFloat("budget_cat_$cat", v)
+                    if (enabled) {
+                        if (!detailed) {
+                            val raw = monthAmountState.text.toString().trim()
+                            val valFloat = if (raw.isEmpty()) 0f else {
+                                val parsed = raw.toFloatOrNull()
+                                if (parsed == null || !parsed.isFinite() || parsed < 0f) {
+                                    errorText = "预算金额格式无效"
+                                    return@Button
+                                }
+                                parsed
+                            }
+                            editor.putFloat("budget_${month.year}_${month.monthValue}", valFloat)
+                            if (month == YearMonth.now() || !prefs.contains("monthly_budget")) {
+                                editor.putFloat("monthly_budget", valFloat)
+                            }
+                        } else {
+                            categories.forEach { cat ->
+                                val raw = categoryStates[cat]?.text?.toString()?.trim().orEmpty()
+                                val v = if (raw.isEmpty()) 0f else {
+                                    val parsed = raw.toFloatOrNull()
+                                    if (parsed == null || !parsed.isFinite() || parsed < 0f) {
+                                        errorText = "分类「$cat」预算金额格式无效"
+                                        return@Button
+                                    }
+                                    parsed
+                                }
+                                editor.putFloat("budget_cat_$cat", v)
+                            }
+                        }
+                        val monthStart = month.atDay(1)
+                            .atStartOfDay(ZoneId.systemDefault())
+                            .toInstant()
+                            .toEpochMilli()
+                        val existingStart = prefs.getLong("budget_start_time", 0L)
+                        if (existingStart > monthStart) {
+                            editor.putLong("budget_start_time", monthStart)
                         }
                     }
+                    errorText = null
+                    submitting = true
                     editor.apply()
                     onSaved()
                     onMessage("预算设置已保存")
@@ -202,7 +256,7 @@ fun BudgetSettingSheet(
             ) {
                 Text("保存预算", style = MiuixTheme.textStyles.button)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 }
@@ -222,15 +276,27 @@ fun GoalEditorSheet(
     val targetState = rememberTextFieldState()
     val savedState = rememberTextFieldState()
     val depositState = rememberTextFieldState()
+    val scrollState = rememberScrollState()
 
+    var depositMode by remember { mutableIntStateOf(0) } // 0=存入, 1=取出
     var isPriority by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(show) {
+        if (!show) {
+            showDeleteConfirm = false
+            submitting = false
+        }
+    }
 
     LaunchedEffect(show, editingGoal?.id) {
         if (!show) return@LaunchedEffect
         errorText = null
+        submitting = false
+        depositMode = 0
         depositState.edit { replace(0, length, "") }
         if (editingGoal != null) {
             nameState.edit { replace(0, length, editingGoal.name.orEmpty()) }
@@ -250,12 +316,13 @@ fun GoalEditorSheet(
     TallyBottomSheet(
         show = show,
         title = if (editingGoal != null) "编辑储蓄目标" else "新建储蓄目标",
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(innerPadding)
                 .padding(horizontal = 4.dp),
         ) {
@@ -293,9 +360,15 @@ fun GoalEditorSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (editingGoal != null) {
+                        TallySegmentedTabs(
+                            tabs = listOf("追加存入", "取出金额"),
+                            selectedIndex = depositMode,
+                            onSelect = { depositMode = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         TextField(
                             state = depositState,
-                            label = "快速追加存入/取出（负数取出）",
+                            label = if (depositMode == 0) "本次存入金额（选填）" else "本次取出金额（选填）",
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -327,7 +400,9 @@ fun GoalEditorSheet(
                 )
             }
             Button(
+                enabled = !submitting,
                 onClick = {
+                    if (!show || submitting) return@Button
                     val name = nameState.text.toString().trim()
                     if (name.isEmpty()) {
                         errorText = "请输入目标名称"
@@ -338,29 +413,47 @@ fun GoalEditorSheet(
                         errorText = "请输入大于 0 的目标金额"
                         return@Button
                     }
-                    val baseSaved = savedState.text.toString().trim().toDoubleOrNull() ?: 0.0
-                    val delta = depositState.text.toString().trim().toDoubleOrNull() ?: 0.0
+                    val rawSaved = savedState.text.toString().trim()
+                    val baseSaved = if (rawSaved.isEmpty()) 0.0 else {
+                        val v = rawSaved.toDoubleOrNull()
+                        if (v == null || !v.isFinite() || v < 0.0) {
+                            errorText = "已存金额格式无效"
+                            return@Button
+                        }
+                        v
+                    }
+                    val rawDelta = depositState.text.toString().trim()
+                    val delta = if (editingGoal == null || rawDelta.isEmpty()) 0.0 else {
+                        val v = rawDelta.toDoubleOrNull()
+                        if (v == null || !v.isFinite() || v < 0.0) {
+                            errorText = "变动金额格式无效"
+                            return@Button
+                        }
+                        if (depositMode == 0) v else -v
+                    }
                     val finalSaved = (baseSaved + delta).coerceAtLeast(0.0)
                     errorText = null
+                    submitting = true
 
+                    val copy = Goal(
+                        name,
+                        target,
+                        finalSaved,
+                        isPriority,
+                        editingGoal?.createdAt ?: System.currentTimeMillis(),
+                    )
                     if (editingGoal != null) {
-                        editingGoal.name = name
-                        editingGoal.targetAmount = target
-                        editingGoal.savedAmount = finalSaved
-                        editingGoal.isFinished = isFinished || finalSaved >= target
-                        if (editingGoal.isFinished && editingGoal.finishedDate <= 0L) {
-                            editingGoal.finishedDate = System.currentTimeMillis()
-                        }
-                        viewModel.updateGoal(editingGoal)
-                        if (isPriority && !editingGoal.isPriority) {
-                            viewModel.setPriorityGoal(editingGoal)
-                        }
-                        onMessage("已更新储蓄目标")
-                    } else {
-                        val goal = Goal(name, target, finalSaved, isPriority, System.currentTimeMillis())
-                        viewModel.insertGoal(goal)
-                        onMessage("已创建储蓄目标")
+                        copy.id = editingGoal.id
                     }
+                    val finished = if (editingGoal != null) isFinished || finalSaved >= target else finalSaved >= target
+                    copy.isFinished = finished
+                    copy.finishedDate = if (finished) {
+                        editingGoal?.finishedDate?.takeIf { it > 0L } ?: System.currentTimeMillis()
+                    } else {
+                        0L
+                    }
+                    viewModel.saveGoal(copy, isPriority)
+                    onMessage(if (editingGoal != null) "已更新储蓄目标" else "已创建储蓄目标")
                     onDismiss()
                 },
                 colors = primaryButtonColors(),
@@ -384,12 +477,12 @@ fun GoalEditorSheet(
                         .padding(horizontal = 8.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 
     TallyConfirmDialog(
-        show = showDeleteConfirm,
+        show = show && showDeleteConfirm,
         title = "删除储蓄目标",
         summary = "确认删除「${editingGoal?.name.orEmpty()}」吗？",
         confirmText = "删除",
@@ -418,16 +511,24 @@ fun QuickReimburseDialog(
     onMessage: (String) -> Unit,
 ) {
     val amountState = rememberTextFieldState()
+    val eligibleAssets = remember(assets) { assets.filter { it.type in 0..3 } }
     var assetIndex by remember { mutableIntStateOf(0) }
-    val assetOptions = remember(assets) {
+    var submitting by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    val assetOptions = remember(eligibleAssets) {
         buildList {
             add("不关联入账账户")
-            addAll(assets.map { it.name ?: "账户" })
+            addAll(eligibleAssets.map { it.name ?: "账户" })
         }
     }
 
     LaunchedEffect(show, tx?.id) {
-        if (!show || tx == null) return@LaunchedEffect
+        if (!show || tx == null) {
+            submitting = false
+            return@LaunchedEffect
+        }
+        errorText = null
+        submitting = false
         amountState.edit { replace(0, length, trimDouble(tx.remainingReimbursableAmount)) }
         assetIndex = 0
     }
@@ -454,6 +555,14 @@ fun QuickReimburseDialog(
                 selectedIndex = assetIndex.coerceIn(0, assetOptions.lastIndex),
                 onSelectedIndexChange = { assetIndex = it },
             )
+            if (errorText != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = errorText.orEmpty(),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
             Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -467,15 +576,23 @@ fun QuickReimburseDialog(
                 )
                 TextButton(
                     text = "确认核销",
+                    enabled = !submitting,
                     onClick = {
+                        if (!show || submitting) return@TextButton
                         val currentTx = tx ?: return@TextButton
-                        val delta = amountState.text.toString().trim().toDoubleOrNull() ?: 0.0
-                        if (delta <= 0.0) {
-                            onMessage("请输入有效报销金额")
+                        val delta = amountState.text.toString().trim().toDoubleOrNull()
+                        if (delta == null || !delta.isFinite() || delta <= 0.0) {
+                            errorText = "请输入大于 0 的有效报销金额"
                             return@TextButton
                         }
+                        if (delta > currentTx.remainingReimbursableAmount + 0.005) {
+                            errorText = "金额不能超过待报销剩余（${trimDouble(currentTx.remainingReimbursableAmount)}）"
+                            return@TextButton
+                        }
+                        errorText = null
+                        submitting = true
                         val targetAssetId = if (assetIndex > 0) {
-                            assets.getOrNull(assetIndex - 1)?.id ?: 0
+                            eligibleAssets.getOrNull(assetIndex - 1)?.id ?: 0
                         } else {
                             0
                         }

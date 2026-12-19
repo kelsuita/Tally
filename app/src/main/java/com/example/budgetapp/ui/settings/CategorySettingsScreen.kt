@@ -78,10 +78,22 @@ fun CategorySettingsScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var lastPendingDelete by remember { mutableStateOf("") }
+    if (pendingDelete != null) lastPendingDelete = pendingDelete.orEmpty()
     var editingSubParent by remember { mutableStateOf<String?>(null) }
+    var lastEditingSubParent by remember { mutableStateOf("") }
+    if (editingSubParent != null) lastEditingSubParent = editingSubParent.orEmpty()
+    var subRevision by remember { mutableIntStateOf(0) }
     val newCatState = rememberTextFieldState()
     val newSubState = rememberTextFieldState()
     val subList = remember { mutableStateListOf<String>() }
+
+    fun reloadCategories() {
+        expenseList.clear()
+        expenseList.addAll(CategoryManager.getExpenseCategories(context))
+        incomeList.clear()
+        incomeList.addAll(CategoryManager.getIncomeCategories(context))
+    }
 
     fun persistActive() {
         if (tabIndex == 0) {
@@ -104,6 +116,172 @@ fun CategorySettingsScreen(
                     showAddDialog = true
                 },
             )
+        },
+        overlays = {
+            // 新增分类弹窗
+            TallyDialog(
+                show = showAddDialog,
+                title = if (tabIndex == 0) "新增支出分类" else "新增收入分类",
+                onDismissRequest = { showAddDialog = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextField(
+                        state = newCatState,
+                        label = "分类名称",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { showAddDialog = false },
+                            colors = ButtonDefaults.textButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "添加",
+                            onClick = {
+                                val name = newCatState.text.toString().trim()
+                                if (name.isEmpty()) {
+                                    notify("请输入分类名称")
+                                    return@TextButton
+                                }
+                                if (name.contains(',')) {
+                                    notify("分类名称不能包含英文逗号")
+                                    return@TextButton
+                                }
+                                if (name in activeList) {
+                                    notify("该分类已存在")
+                                    return@TextButton
+                                }
+                                activeList.add(name)
+                                persistActive()
+                                showAddDialog = false
+                                notify("已添加「$name」")
+                            },
+                            colors = primaryTextButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            // 删除确认弹窗
+            TallyConfirmDialog(
+                show = pendingDelete != null,
+                title = "删除分类",
+                summary = "确认从预设列表中删除「$lastPendingDelete」吗？已有历史账单不受影响。",
+                confirmText = "删除",
+                destructive = true,
+                onDismiss = { pendingDelete = null },
+                onConfirm = {
+                    val name = pendingDelete ?: return@TallyConfirmDialog
+                    if (activeList.size <= 1) {
+                        notify("至少保留一个分类")
+                        return@TallyConfirmDialog
+                    }
+                    activeList.remove(name)
+                    persistActive()
+                    notify("已删除「$name」")
+                },
+            )
+
+            // 二级分类管理抽屉
+            TallyBottomSheet(
+                show = editingSubParent != null,
+                title = "$lastEditingSubParent · 二级分类",
+                onDismissRequest = { editingSubParent = null },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding)
+                        .padding(horizontal = 4.dp),
+                ) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextField(
+                                state = newSubState,
+                                label = "输入二级分类名称",
+                                useLabelAsPlaceholder = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            TallyTagChip(
+                                text = "添加",
+                                selected = true,
+                                leadingIcon = TallyIcons.Add,
+                                onClick = {
+                                    val parent = editingSubParent ?: return@TallyTagChip
+                                    val name = newSubState.text.toString().trim()
+                                    if (name.isEmpty()) {
+                                        notify("请输入二级分类名称")
+                                        return@TallyTagChip
+                                    }
+                                    if (name.contains(',')) {
+                                        notify("名称不能包含英文逗号")
+                                        return@TallyTagChip
+                                    }
+                                    if (name in subList) {
+                                        notify("该二级分类已存在")
+                                        return@TallyTagChip
+                                    }
+                                    subList.add(name)
+                                    CategoryManager.saveSubCategories(context, parent, subList.toList())
+                                    subRevision++
+                                    newSubState.edit { replace(0, length, "") }
+                                },
+                            )
+                        }
+                    }
+                    if (subList.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            FlowRow(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                subList.toList().forEach { sub ->
+                                    TallyTagChip(
+                                        text = sub,
+                                        selected = true,
+                                        trailingIcon = TallyIcons.Close,
+                                        onClick = {
+                                            val parent = editingSubParent ?: return@TallyTagChip
+                                            subList.remove(sub)
+                                            CategoryManager.saveSubCategories(context, parent, subList.toList())
+                                            subRevision++
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
         },
     ) { _ ->
         Column(modifier = Modifier.padding(horizontal = 12.dp)) {
@@ -149,6 +327,7 @@ fun CategorySettingsScreen(
                 onCheckedChange = {
                     presetEnabled = it
                     CategoryManager.setPresetCategoryEnabled(context, it)
+                    reloadCategories()
                 },
             )
             HorizontalDivider()
@@ -158,10 +337,15 @@ fun CategorySettingsScreen(
                 onCheckedChange = {
                     hideCustom = it
                     CategoryManager.setCustomCategoryHidden(context, it)
+                    reloadCategories()
                 },
             )
         }
 
+        val subCounts = remember(activeList.toList(), subRevision, subCatEnabled) {
+            if (!subCatEnabled) emptyMap()
+            else activeList.associateWith { CategoryManager.getSubCategories(context, it).size }
+        }
         SmallTitle(text = "当前分类（${activeList.size} 项）")
         Card(
             modifier = Modifier
@@ -173,14 +357,18 @@ fun CategorySettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .then(
                             if (subCatEnabled) {
-                                editingSubParent = category
-                                subList.clear()
-                                subList.addAll(CategoryManager.getSubCategories(context, category))
-                                newSubState.edit { replace(0, length, "") }
-                            }
-                        }
+                                Modifier.clickable {
+                                    editingSubParent = category
+                                    subList.clear()
+                                    subList.addAll(CategoryManager.getSubCategories(context, category))
+                                    newSubState.edit { replace(0, length, "") }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
                         .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -191,7 +379,7 @@ fun CategorySettingsScreen(
                             color = MiuixTheme.colorScheme.onSurface,
                         )
                         if (subCatEnabled) {
-                            val subCount = CategoryManager.getSubCategories(context, category).size
+                            val subCount = subCounts[category] ?: 0
                             Text(
                                 text = if (subCount > 0) "${subCount} 个二级分类 · 点击管理" else "点击添加二级分类",
                                 style = MiuixTheme.textStyles.footnote1,
@@ -236,151 +424,6 @@ fun CategorySettingsScreen(
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 }
             }
-        }
-    }
-
-    // 新增分类弹窗
-    TallyDialog(
-        show = showAddDialog,
-        title = if (tabIndex == 0) "新增支出分类" else "新增收入分类",
-        onDismissRequest = { showAddDialog = false },
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            TextField(
-                state = newCatState,
-                label = "分类名称",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                TextButton(
-                    text = "取消",
-                    onClick = { showAddDialog = false },
-                    colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "添加",
-                    onClick = {
-                        val name = newCatState.text.toString().trim()
-                        if (name.isEmpty()) {
-                            notify("请输入分类名称")
-                            return@TextButton
-                        }
-                        if (name in activeList) {
-                            notify("该分类已存在")
-                            return@TextButton
-                        }
-                        activeList.add(name)
-                        persistActive()
-                        showAddDialog = false
-                        notify("已添加「$name」")
-                    },
-                    colors = primaryTextButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    // 删除确认弹窗
-    TallyConfirmDialog(
-        show = pendingDelete != null,
-        title = "删除分类",
-        summary = "确认从预设列表中删除「${pendingDelete.orEmpty()}」吗？已有历史账单不受影响。",
-        confirmText = "删除",
-        destructive = true,
-        onDismiss = { pendingDelete = null },
-        onConfirm = {
-            pendingDelete?.let { name ->
-                activeList.remove(name)
-                persistActive()
-                notify("已删除「$name」")
-            }
-        },
-    )
-
-    // 二级分类管理抽屉
-    TallyBottomSheet(
-        show = editingSubParent != null,
-        title = "${editingSubParent.orEmpty()} · 二级分类",
-        onDismissRequest = { editingSubParent = null },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 4.dp),
-        ) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextField(
-                        state = newSubState,
-                        label = "输入二级分类名称",
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TallyTagChip(
-                        text = "添加",
-                        selected = true,
-                        leadingIcon = TallyIcons.Add,
-                        onClick = {
-                            val parent = editingSubParent ?: return@TallyTagChip
-                            val name = newSubState.text.toString().trim()
-                            if (name.isEmpty() || name in subList) return@TallyTagChip
-                            subList.add(name)
-                            CategoryManager.saveSubCategories(context, parent, subList.toList())
-                            newSubState.edit { replace(0, length, "") }
-                        },
-                    )
-                }
-            }
-            if (subList.isNotEmpty()) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    FlowRow(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        subList.toList().forEach { sub ->
-                            TallyTagChip(
-                                text = sub,
-                                selected = true,
-                                trailingIcon = TallyIcons.Close,
-                                onClick = {
-                                    val parent = editingSubParent ?: return@TallyTagChip
-                                    subList.remove(sub)
-                                    CategoryManager.saveSubCategories(context, parent, subList.toList())
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

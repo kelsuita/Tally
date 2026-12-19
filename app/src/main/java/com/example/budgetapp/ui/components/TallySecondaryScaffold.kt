@@ -1,8 +1,8 @@
 package com.example.budgetapp.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -50,6 +50,7 @@ fun TallySecondaryScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     scrollable: Boolean = true,
     bottomBar: @Composable () -> Unit = {},
+    overlays: @Composable () -> Unit = {},
     content: @Composable ColumnScope.(PaddingValues) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -89,28 +90,36 @@ fun TallySecondaryScaffold(
             },
         ) { innerPadding ->
             val contentPadding = combineScrollPadding(innerPadding, extraBottom = 24.dp)
-            if (scrollable) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(pageBackground)
-                        .layerBackdrop(backdrop)
-                        .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .verticalScroll(rememberScrollState())
-                        .padding(contentPadding),
-                    content = { content(innerPadding) },
-                )
+            val backdropMod = if (effectiveBackdrop != null) {
+                Modifier.layerBackdrop(backdrop)
             } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(pageBackground)
-                        .layerBackdrop(backdrop)
-                        .padding(innerPadding),
-                    content = { content(innerPadding) },
-                )
+                Modifier
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (scrollable) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(pageBackground)
+                            .then(backdropMod)
+                            .scrollEndHaptic()
+                            .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                            .nestedScroll(scrollBehavior.nestedScrollConnection)
+                            .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                            .padding(contentPadding),
+                        content = { content(innerPadding) },
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(pageBackground)
+                            .then(backdropMod)
+                            .padding(innerPadding),
+                        content = { content(innerPadding) },
+                    )
+                }
+                overlays()
             }
         }
     }
@@ -156,6 +165,7 @@ fun TallySecondaryRawScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    overlays: @Composable () -> Unit = {},
     content: @Composable (PaddingValues, Modifier) -> Unit,
 ) {
     val blurActive = LocalBlurActive.current
@@ -193,7 +203,13 @@ fun TallySecondaryRawScaffold(
                 )
             },
         ) { innerPadding ->
-            content(innerPadding, Modifier.background(pageBackground).layerBackdrop(backdrop))
+            val backdropMod = Modifier
+                .background(pageBackground)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+            Box(modifier = Modifier.fillMaxSize()) {
+                content(innerPadding, backdropMod)
+                overlays()
+            }
         }
     }
 }

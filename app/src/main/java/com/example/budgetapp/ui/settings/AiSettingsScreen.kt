@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -72,8 +73,8 @@ fun AiSettingsScreen(
     var showPresets by remember { mutableStateOf(AiConfig.isShowPresetQuestionsEnabled(context)) }
     var silentRecord by remember { mutableStateOf(AiConfig.isSilentAiRecordingEnabled(context)) }
 
-    val baseUrlState = rememberTextFieldState(initial.baseUrl.orEmpty())
-    val apiKeyState = rememberTextFieldState(initial.apiKey.orEmpty())
+    val baseUrlState = rememberTextFieldState(initial.effectiveTextBaseUrl.orEmpty())
+    val apiKeyState = rememberTextFieldState(initial.effectiveTextApiKey.orEmpty())
     val textModelState = rememberTextFieldState(initial.textModel.orEmpty())
     val visionModelState = rememberTextFieldState(initial.visionModel.orEmpty())
     val audioModelState = rememberTextFieldState(initial.audioModel.orEmpty())
@@ -81,6 +82,7 @@ fun AiSettingsScreen(
     var isTesting by remember { mutableStateOf(false) }
     var testResultText by remember { mutableStateOf<String?>(null) }
     var showPromptSheet by remember { mutableStateOf(false) }
+    var hasCustomPrompt by remember { mutableStateOf(PromptManager.hasCustomPrompt(context)) }
     val promptState = rememberTextFieldState(PromptManager.getCustomPrompt(context).orEmpty())
     val profiles = remember { mutableStateListOf<AiModelProfile>().apply { addAll(AiModelProfile.loadProfiles(context)) } }
 
@@ -89,6 +91,13 @@ fun AiSettingsScreen(
         cfg.enabled = enabled
         cfg.baseUrl = baseUrlState.text.toString().trim()
         cfg.apiKey = apiKeyState.text.toString().trim()
+        // 清理旧版分模型覆写字段，确保统一配置生效
+        cfg.textBaseUrl = ""
+        cfg.textApiKey = ""
+        cfg.visionBaseUrl = ""
+        cfg.visionApiKey = ""
+        cfg.audioBaseUrl = ""
+        cfg.audioApiKey = ""
         cfg.textModel = textModelState.text.toString().trim()
         cfg.visionModel = visionModelState.text.toString().trim()
         cfg.audioModel = audioModelState.text.toString().trim()
@@ -100,6 +109,65 @@ fun AiSettingsScreen(
         title = "AI 模型与提示词",
         onBack = onBack,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            TallyBottomSheet(
+                show = showPromptSheet,
+                title = "自定义提示词",
+                onDismissRequest = { showPromptSheet = false },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    TextField(
+                        state = promptState,
+                        label = "输入附加提示词规则",
+                        useLabelAsPlaceholder = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(
+                            text = "恢复默认",
+                            onClick = {
+                                PromptManager.clearCustomPrompt(context)
+                                promptState.edit { replace(0, length, "") }
+                                hasCustomPrompt = false
+                                showPromptSheet = false
+                                notify("已恢复默认提示词")
+                            },
+                            colors = ButtonDefaults.textButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = {
+                                val cleaned = promptState.text.toString().trim()
+                                if (cleaned.isEmpty()) {
+                                    PromptManager.clearCustomPrompt(context)
+                                    hasCustomPrompt = false
+                                    notify("内容为空，已恢复默认提示词")
+                                } else {
+                                    PromptManager.saveCustomPrompt(context, cleaned)
+                                    hasCustomPrompt = true
+                                    notify("已保存自定义提示词")
+                                }
+                                showPromptSheet = false
+                            },
+                            colors = primaryButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("保存", style = MiuixTheme.textStyles.button)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        },
     ) { _ ->
         SmallTitle(text = "基础开关")
         Card(
@@ -169,6 +237,9 @@ fun AiSettingsScreen(
                     label = "API Key",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    outputTransformation = OutputTransformation {
+                        if (length > 0) replace(0, length, "•".repeat(length))
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextField(
@@ -218,7 +289,7 @@ fun AiSettingsScreen(
                                 isTesting = false
                                 res.onSuccess { tr ->
                                     testResultText = tr.summary()
-                                    notify("连通性测试完成")
+                                    notify(if (tr.textOk) "连接成功" else "连接未通过，请查看详情")
                                 }.onFailure { err ->
                                     testResultText = "测试失败：${err.message}"
                                     notify("测试失败")
@@ -250,7 +321,7 @@ fun AiSettingsScreen(
         ) {
             ArrowPreference(
                 title = "编辑自定义 System Prompt",
-                summary = if (PromptManager.hasCustomPrompt(context)) "已启用自定义提示词" else "使用系统默认提示词",
+                summary = if (hasCustomPrompt) "已启用自定义提示词" else "使用系统默认提示词",
                 onClick = {
                     promptState.edit { replace(0, length, PromptManager.getCustomPrompt(context).orEmpty()) }
                     showPromptSheet = true
@@ -293,7 +364,7 @@ fun AiSettingsScreen(
                                     else -> textModelState.edit { replace(0, length, p.modelName.orEmpty()) }
                                 }
                                 saveConfig()
-                                notify("已应用预设「${p.name}」")
+                                notify("已应用预设「${p.name ?: p.modelName ?: "预设"}」")
                             },
                         )
                         IconButton(
@@ -315,55 +386,6 @@ fun AiSettingsScreen(
                     }
                 }
             }
-        }
-    }
-
-    TallyBottomSheet(
-        show = showPromptSheet,
-        title = "自定义提示词",
-        onDismissRequest = { showPromptSheet = false },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp),
-        ) {
-            TextField(
-                state = promptState,
-                label = "输入附加提示词规则",
-                useLabelAsPlaceholder = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(
-                    text = "恢复默认",
-                    onClick = {
-                        PromptManager.clearCustomPrompt(context)
-                        promptState.edit { replace(0, length, "") }
-                        showPromptSheet = false
-                        notify("已恢复默认提示词")
-                    },
-                    colors = ButtonDefaults.textButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    onClick = {
-                        PromptManager.saveCustomPrompt(context, promptState.text.toString())
-                        showPromptSheet = false
-                        notify("已保存自定义提示词")
-                    },
-                    colors = primaryButtonColors(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("保存", style = MiuixTheme.textStyles.button)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

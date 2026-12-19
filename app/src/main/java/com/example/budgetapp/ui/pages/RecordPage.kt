@@ -8,15 +8,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,6 +40,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.AssetAccount
@@ -47,6 +57,9 @@ import com.example.budgetapp.ui.components.formatCompactMoney
 import com.example.budgetapp.ui.components.formatDateHeader
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.components.formatMonthYear
+import com.example.budgetapp.ui.components.isCountableExpense
+import com.example.budgetapp.ui.components.isCountableIncome
+import com.example.budgetapp.ui.components.rememberSingleLineRemark
 import com.example.budgetapp.ui.components.txAssetName
 import com.example.budgetapp.ui.components.txLocalDate
 import com.example.budgetapp.ui.components.txYearMonth
@@ -56,6 +69,7 @@ import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
+import com.example.budgetapp.ui.theme.LocalShellBackdrop
 import com.example.budgetapp.ui.theme.progressAccent
 import com.example.budgetapp.util.CreditCardBillingHelper
 import com.example.budgetapp.util.LedgerManager
@@ -107,9 +121,10 @@ fun RecordPage(
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
+    val shellBackdrop = LocalShellBackdrop.current ?: LocalPageBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val effectiveBackdrop = if (blurActive) pageBackdrop else null
-    val singleLineRemark = remember { ThemeConfig.isSingleLineRemarkEnabled(context) }
+    val singleLineRemark = rememberSingleLineRemark()
 
     val today = remember { LocalDate.now() }
     var currentMonth by remember { mutableStateOf(YearMonth.from(today)) }
@@ -123,55 +138,78 @@ fun RecordPage(
         transactions.filter { txYearMonth(it) == currentMonth }
     }
     val monthIncome = remember(monthTransactions) {
-        monthTransactions.filter { it.isSettled && it.type == 1 }.sumOf { it.amount }
+        monthTransactions.filter { it.isCountableIncome() }.sumOf { it.amount }
     }
     val monthExpense = remember(monthTransactions) {
-        monthTransactions.filter { it.isSettled && it.type == 0 }.sumOf { it.effectiveAmount }
+        monthTransactions.filter { it.isCountableExpense() }.sumOf { it.effectiveAmount }
     }
     val monthBudget = remember(context, currentMonth, budgetRevision) {
         MonthlyBudget.resolve(context, currentMonth).toDouble()
     }
     val budgetSpent = remember(monthTransactions) {
         monthTransactions
-            .filter { it.isSettled && it.type == 0 && !it.excludeFromBudget }
+            .filter { it.isCountableExpense() && !it.excludeFromBudget }
             .sumOf { it.effectiveAmount }
     }
 
-    val dailyExpenseMap = remember(monthTransactions) {
+    val weeks = remember(currentMonth, selectedDate, weekMode) {
+        buildCalendarWeeks(currentMonth, selectedDate, weekMode)
+    }
+    val visibleMonths = remember(weeks) {
+        weeks.flatten().filterNotNull().map { YearMonth.from(it) }.toSet()
+    }
+
+    val dailyExpenseMap = remember(transactions, visibleMonths) {
         val map = HashMap<LocalDate, Double>()
-        monthTransactions.forEach { tx ->
-            if (tx.type == 0) {
+        transactions.forEach { tx ->
+            if (tx.isCountableExpense()) {
                 val d = txLocalDate(tx)
-                map[d] = (map[d] ?: 0.0) + tx.effectiveAmount
+                if (YearMonth.from(d) in visibleMonths) {
+                    map[d] = (map[d] ?: 0.0) + tx.effectiveAmount
+                }
             }
         }
         map
     }
-    val dailyIncomeMap = remember(monthTransactions) {
+    val dailyIncomeMap = remember(transactions, visibleMonths) {
         val map = HashMap<LocalDate, Double>()
-        monthTransactions.forEach { tx ->
-            if (tx.type == 1) {
+        transactions.forEach { tx ->
+            if (tx.isCountableIncome()) {
                 val d = txLocalDate(tx)
-                map[d] = (map[d] ?: 0.0) + tx.amount
+                if (YearMonth.from(d) in visibleMonths) {
+                    map[d] = (map[d] ?: 0.0) + tx.amount
+                }
             }
         }
         map
     }
-    val repayMap = remember(currentMonth, assets) {
-        CreditCardBillingHelper.getRepaymentMapForMonth(currentMonth.year, currentMonth.monthValue, assets)
+    val repayDates = remember(visibleMonths, assets) {
+        buildSet {
+            visibleMonths.forEach { ym ->
+                CreditCardBillingHelper.getRepaymentMapForMonth(ym.year, ym.monthValue, assets).keys.forEach { day ->
+                    if (day in 1..ym.lengthOfMonth()) add(ym.atDay(day))
+                }
+            }
+        }
     }
-    val billMap = remember(currentMonth, assets) {
-        CreditCardBillingHelper.getBillingMapForMonth(currentMonth.year, currentMonth.monthValue, assets)
+    val billDates = remember(visibleMonths, assets) {
+        buildSet {
+            visibleMonths.forEach { ym ->
+                CreditCardBillingHelper.getBillingMapForMonth(ym.year, ym.monthValue, assets).keys.forEach { day ->
+                    if (day in 1..ym.lengthOfMonth()) add(ym.atDay(day))
+                }
+            }
+        }
     }
 
     val selectedDayTransactions = remember(transactions, selectedDate) {
         transactions.filter { txLocalDate(it) == selectedDate }.sortedByDescending { it.date }
     }
     val dayExpense = remember(selectedDayTransactions) {
-        selectedDayTransactions.filter { it.type == 0 }.sumOf { it.effectiveAmount }
+        selectedDayTransactions.filter { it.isCountableExpense() }.sumOf { it.effectiveAmount }
     }
     val dayIncome = remember(selectedDayTransactions) {
-        selectedDayTransactions.filter { it.type == 1 }.sumOf { it.amount }
+        selectedDayTransactions.filter { it.isCountableIncome() }.sumOf { it.amount }
     }
 
     val activeLedgerLabel = remember(multiLedgerEnabled, activeLedgerId, ledgers) {
@@ -187,6 +225,12 @@ fun RecordPage(
     CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = if (bottomClearance > 0.dp) {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        } else {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        },
         topBar = {
             TallyTopAppBar(
                 title = activeLedgerLabel,
@@ -227,11 +271,12 @@ fun RecordPage(
         },
     ) { innerPadding ->
         val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 80.dp)
+        Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
-                .layerBackdrop(pageBackdrop)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -379,9 +424,6 @@ fun RecordPage(
                         }
                         Spacer(Modifier.height(6.dp))
 
-                        val weeks = remember(currentMonth, selectedDate, weekMode) {
-                            buildCalendarWeeks(currentMonth, selectedDate, weekMode)
-                        }
                         weeks.forEach { week ->
                             Row(
                                 modifier = Modifier
@@ -396,8 +438,8 @@ fun RecordPage(
                                         val isToday = date == today
                                         val exp = dailyExpenseMap[date] ?: 0.0
                                         val inc = dailyIncomeMap[date] ?: 0.0
-                                        val hasRepay = repayMap.containsKey(date.dayOfMonth)
-                                        val hasBill = billMap.containsKey(date.dayOfMonth)
+                                        val hasRepay = repayDates.contains(date)
+                                        val hasBill = billDates.contains(date)
                                         CalendarDayCell(
                                             date = date,
                                             isSelected = isSelected,
@@ -477,33 +519,39 @@ fun RecordPage(
                 }
             }
         }
-    }
-
-    // 账本切换弹窗
+    // 账本切换弹窗（位于 Scaffold 内，采样全窗 shellBackdrop）
     TallyDialog(
         show = showLedgerPicker,
         title = "切换账本",
+        backdropOverride = shellBackdrop,
         onDismissRequest = { showLedgerPicker = false },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            LedgerOptionRow(
-                title = "全部账本（汇总视图）",
-                selected = activeLedgerId == LedgerManager.TOTAL_LEDGER_ID,
-                onClick = {
-                    onSelectLedger(LedgerManager.TOTAL_LEDGER_ID)
-                    showLedgerPicker = false
-                },
-            )
-            ledgers.filter { !it.isArchived && it.isNormalMode() }.forEach { ledger ->
-                HorizontalDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 LedgerOptionRow(
-                    title = ledger.name + if (ledger.isDefault) "（默认）" else "",
-                    selected = activeLedgerId == ledger.id,
+                    title = "全部账本（汇总视图）",
+                    selected = activeLedgerId == LedgerManager.TOTAL_LEDGER_ID,
                     onClick = {
-                        onSelectLedger(ledger.id)
+                        onSelectLedger(LedgerManager.TOTAL_LEDGER_ID)
                         showLedgerPicker = false
                     },
                 )
+                ledgers.filter { !it.isArchived && it.isNormalMode() }.forEach { ledger ->
+                    HorizontalDivider()
+                    LedgerOptionRow(
+                        title = ledger.name + if (ledger.isDefault) "（默认）" else "",
+                        selected = activeLedgerId == ledger.id,
+                        onClick = {
+                            onSelectLedger(ledger.id)
+                            showLedgerPicker = false
+                        },
+                    )
+                }
             }
             Spacer(Modifier.height(12.dp))
             TextButton(
@@ -511,6 +559,8 @@ fun RecordPage(
                 onClick = { showLedgerPicker = false },
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
         }
     }
     }
@@ -551,35 +601,22 @@ private fun CalendarDayCell(
         else -> FinanceColors.income
     }
 
-    Column(
+    Box(
         modifier = modifier
             .height(48.dp)
             .padding(horizontal = 1.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(bgColor)
             .then(borderMod)
-            .clickable(onClick = onClick)
-            .padding(top = 5.dp, bottom = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
+            .clickable(onClick = onClick),
     ) {
-        Text(
-            text = date.dayOfMonth.toString(),
-            style = MiuixTheme.textStyles.body2.copy(
-                fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            color = textColor,
-            maxLines = 1,
-        )
-        if (amountText.isNotEmpty()) {
-            Text(
-                text = amountText,
-                style = MiuixTheme.textStyles.footnote2,
-                color = amountColor,
-                maxLines = 1,
-            )
-        } else if (hasRepay || hasBill) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (hasRepay || hasBill) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 4.dp, end = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 if (hasRepay) {
                     Box(
                         modifier = Modifier
@@ -597,8 +634,35 @@ private fun CalendarDayCell(
                     )
                 }
             }
-        } else {
-            Spacer(Modifier.height(10.dp))
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 5.dp, bottom = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MiuixTheme.textStyles.body2.copy(
+                    fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+            )
+            if (amountText.isNotEmpty()) {
+                Text(
+                    text = amountText,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = amountColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 }
@@ -654,6 +718,7 @@ private fun SummaryMetric(
             style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
             color = color,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

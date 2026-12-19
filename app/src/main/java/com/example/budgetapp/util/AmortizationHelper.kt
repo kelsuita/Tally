@@ -95,6 +95,7 @@ object AmortizationHelper {
             reimburseTime = src.reimburseTime
             reimburseAssetId = src.reimburseAssetId
             amortizeMonths = src.amortizeMonths
+            tags = src.tags
         }
     }
 }

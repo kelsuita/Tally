@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +29,7 @@ import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.BigItem
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
+import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.util.AssetCategoryManager
@@ -75,15 +77,25 @@ fun AssetEditorSheet(
     var isFixedTerm by remember { mutableStateOf(false) }
     var isCompound by remember { mutableStateOf(false) }
     var repayType by remember { mutableIntStateOf(0) }
+    var submitting by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
 
     val assetCatEnabled = remember(show) { AssetCategoryManager.isEnabled(context) }
     val assetCategories = remember(show) { AssetCategoryManager.getCategories(context) }
 
+    LaunchedEffect(show) {
+        if (!show) {
+            showDeleteConfirm = false
+            submitting = false
+        }
+    }
+
     LaunchedEffect(show, editingAsset?.id) {
         if (!show) return@LaunchedEffect
         errorText = null
+        submitting = false
         if (editingAsset != null) {
             assetType = editingAsset.type.coerceIn(0, 4)
             nameState.edit { replace(0, length, editingAsset.name.orEmpty()) }
@@ -122,12 +134,13 @@ fun AssetEditorSheet(
     TallyBottomSheet(
         show = show,
         title = if (editingAsset != null) "编辑账户" else "新增账户",
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(innerPadding)
                 .padding(horizontal = 4.dp),
         ) {
@@ -331,19 +344,95 @@ fun AssetEditorSheet(
             }
 
             Button(
+                enabled = !submitting,
                 onClick = {
+                    if (!show || submitting) return@Button
                     val name = nameState.text.toString().trim()
                     if (name.isEmpty()) {
                         errorText = "请输入账户名称"
                         return@Button
                     }
-                    val amount = amountState.text.toString().trim().toDoubleOrNull() ?: 0.0
-                    if (!amount.isFinite()) {
-                        errorText = "余额格式无效"
-                        return@Button
+                    val rawAmount = amountState.text.toString().trim()
+                    val amount = if (rawAmount.isEmpty()) {
+                        0.0
+                    } else {
+                        val parsed = rawAmount.toDoubleOrNull()
+                        if (parsed == null || !parsed.isFinite()) {
+                            errorText = "余额格式无效，请检查是否包含非法字符"
+                            return@Button
+                        }
+                        parsed
                     }
+                    val parsedCreditLimit = if (assetType == 1) {
+                        val raw = creditLimitState.text.toString().trim()
+                        if (raw.isEmpty()) 0.0 else {
+                            val v = raw.toDoubleOrNull()
+                            if (v == null || !v.isFinite() || v < 0.0) {
+                                errorText = "信用额度格式无效"
+                                return@Button
+                            }
+                            v
+                        }
+                    } else 0.0
+                    val parsedInterest = if (assetType == 3) {
+                        val raw = interestRateState.text.toString().trim()
+                        if (raw.isEmpty()) 0.0 else {
+                            val v = raw.toDoubleOrNull()
+                            if (v == null || !v.isFinite() || v < 0.0) {
+                                errorText = "年利率格式无效"
+                                return@Button
+                            }
+                            v
+                        }
+                    } else 0.0
+                    val parsedTotalInst = if (assetType == 4) {
+                        val raw = totalInstState.text.toString().trim()
+                        val v = raw.toIntOrNull()
+                        val paidCount = editingAsset?.paidInstallmentsList?.size ?: 0
+                        if (v == null || v <= 0 || v < paidCount) {
+                            errorText = "总期数须大于 0 且不小于已还期数（$paidCount 期）"
+                            return@Button
+                        }
+                        v
+                    } else 0
+                    val parsedInstAmount = if (assetType == 4) {
+                        val raw = instAmountState.text.toString().trim()
+                        val v = raw.toDoubleOrNull()
+                        if (v == null || !v.isFinite() || v <= 0.0) {
+                            errorText = "每期金额须为大于 0 的有效数字"
+                            return@Button
+                        }
+                        v
+                    } else 0.0
+
                     errorText = null
-                    val target = editingAsset ?: AssetAccount(name, amount, assetType)
+                    submitting = true
+                    val target = if (editingAsset != null) {
+                        AssetAccount(name, amount, assetType).apply {
+                            id = editingAsset.id
+                            currencySymbol = editingAsset.currencySymbol
+                            colorType = editingAsset.colorType
+                            customColorHex = editingAsset.customColorHex
+                            svgIcon = editingAsset.svgIcon
+                            paidInstallments = editingAsset.paidInstallments
+                            photoPaths = editingAsset.photoPaths
+                            repaymentHighlightColor = editingAsset.repaymentHighlightColor
+                            durationMonths = editingAsset.durationMonths
+                            expectedReturn = editingAsset.expectedReturn
+                            depositDate = editingAsset.depositDate
+                            creditLimit = editingAsset.creditLimit
+                            billingDay = editingAsset.billingDay
+                            repaymentDayType = editingAsset.repaymentDayType
+                            repaymentDayValue = editingAsset.repaymentDayValue
+                            interestRate = editingAsset.interestRate
+                            isFixedTerm = editingAsset.isFixedTerm
+                            isCompoundInterest = editingAsset.isCompoundInterest
+                            totalInstallments = editingAsset.totalInstallments
+                            installmentAmount = editingAsset.installmentAmount
+                        }
+                    } else {
+                        AssetAccount(name, amount, assetType)
+                    }
                     target.name = name
                     target.amount = amount
                     target.type = assetType
@@ -352,19 +441,24 @@ fun AssetEditorSheet(
                     target.noteText = noteState.text.toString().trim()
                     target.updateTime = System.currentTimeMillis()
                     if (assetType == 1) {
-                        target.creditLimit = creditLimitState.text.toString().trim().toDoubleOrNull() ?: 0.0
+                        target.creditLimit = parsedCreditLimit
                         target.billingDay = billingDayState.text.toString().trim().toIntOrNull()?.coerceIn(0, 31) ?: 0
                         target.repaymentDayType = repayType
-                        target.repaymentDayValue = repaymentDayState.text.toString().trim().toIntOrNull()?.coerceIn(0, 45) ?: 0
+                        val maxRepay = if (repayType == 0) 28 else 45
+                        target.repaymentDayValue = repaymentDayState.text.toString().trim().toIntOrNull()?.coerceIn(0, maxRepay) ?: 0
                     }
                     if (assetType == 3) {
-                        target.interestRate = interestRateState.text.toString().trim().toDoubleOrNull() ?: 0.0
+                        target.interestRate = parsedInterest
                         target.isFixedTerm = isFixedTerm
                         target.isCompoundInterest = isCompound
+                        if (target.depositDate <= 0L) {
+                            target.depositDate = System.currentTimeMillis()
+                        }
                     }
                     if (assetType == 4) {
-                        target.totalInstallments = totalInstState.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
-                        target.installmentAmount = instAmountState.text.toString().trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        target.totalInstallments = parsedTotalInst
+                        target.installmentAmount = parsedInstAmount
+                        target.amount = target.remainingAmount.coerceAtLeast(0.0)
                     }
 
                     if (editingAsset != null) {
@@ -398,12 +492,12 @@ fun AssetEditorSheet(
                         .padding(horizontal = 8.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 
     TallyConfirmDialog(
-        show = showDeleteConfirm,
+        show = show && showDeleteConfirm,
         title = "删除账户",
         summary = "确认删除「${editingAsset?.name.orEmpty()}」吗？",
         confirmText = "删除",
@@ -430,45 +524,62 @@ fun AssetTransferSheet(
     onDismiss: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
+    val transferableAssets = remember(assets) { assets.filter { it.type != 4 } }
     val amountState = rememberTextFieldState()
     val feeState = rememberTextFieldState()
     val noteState = rememberTextFieldState()
+    var adjustMode by remember { mutableIntStateOf(0) } // 0=无, 1=优惠(少扣), 2=手续费(多扣)
     var fromIndex by remember { mutableIntStateOf(0) }
-    var toIndex by remember { mutableIntStateOf(if (assets.size > 1) 1 else 0) }
+    var toIndex by remember { mutableIntStateOf(if (transferableAssets.size > 1) 1 else 0) }
+    var submitting by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
 
-    LaunchedEffect(show, assets.size) {
-        if (!show) return@LaunchedEffect
+    LaunchedEffect(show) {
+        if (!show) {
+            submitting = false
+            return@LaunchedEffect
+        }
         amountState.edit { replace(0, length, "") }
         feeState.edit { replace(0, length, "") }
         noteState.edit { replace(0, length, "") }
+        adjustMode = 0
         fromIndex = 0
-        toIndex = if (assets.size > 1) 1 else 0
+        toIndex = if (transferableAssets.size > 1) 1 else 0
         errorText = null
+        submitting = false
     }
 
-    val names = remember(assets) { assets.map { it.name ?: "账户" } }
+    LaunchedEffect(transferableAssets.size) {
+        if (transferableAssets.isNotEmpty()) {
+            fromIndex = fromIndex.coerceIn(0, transferableAssets.lastIndex)
+            toIndex = toIndex.coerceIn(0, transferableAssets.lastIndex)
+        }
+    }
+
+    val names = remember(transferableAssets) { transferableAssets.map { it.name ?: "账户" } }
 
     TallyBottomSheet(
         show = show,
         title = "资产转账",
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(innerPadding)
                 .padding(horizontal = 4.dp),
         ) {
-            if (assets.size < 2) {
+            if (transferableAssets.size < 2) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp),
                 ) {
                     Text(
-                        text = "至少需要 2 个资产账户才能进行互转。",
+                        text = "至少需要 2 个可互转账户（不含分期计划）才能进行转账。",
                         style = MiuixTheme.textStyles.body1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(16.dp),
@@ -507,14 +618,22 @@ fun AssetTransferSheet(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextField(
-                            state = feeState,
-                            label = "手续费/优惠（选填）",
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        TallySegmentedTabs(
+                            tabs = listOf("无调整", "优惠减免", "手续费"),
+                            selectedIndex = adjustMode,
+                            onSelect = { adjustMode = it },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (adjustMode != 0) {
+                            TextField(
+                                state = feeState,
+                                label = if (adjustMode == 1) "优惠金额（转出账户少扣）" else "手续费（转出账户多扣）",
+                                useLabelAsPlaceholder = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         TextField(
                             state = noteState,
                             label = "备注（选填）",
@@ -533,9 +652,13 @@ fun AssetTransferSheet(
                     )
                 }
                 Button(
+                    enabled = !submitting,
                     onClick = {
-                        val from = assets.getOrNull(fromIndex)
-                        val to = assets.getOrNull(toIndex)
+                        if (!show || submitting) return@Button
+                        val safeFrom = fromIndex.coerceIn(0, transferableAssets.lastIndex)
+                        val safeTo = toIndex.coerceIn(0, transferableAssets.lastIndex)
+                        val from = transferableAssets.getOrNull(safeFrom)
+                        val to = transferableAssets.getOrNull(safeTo)
                         if (from == null || to == null || from.id == to.id) {
                             errorText = "请选择两个不同的账户"
                             return@Button
@@ -545,8 +668,23 @@ fun AssetTransferSheet(
                             errorText = "请输入大于 0 的转账金额"
                             return@Button
                         }
-                        val discount = feeState.text.toString().trim().toDoubleOrNull() ?: 0.0
+                        val discount = if (adjustMode == 0) {
+                            0.0
+                        } else {
+                            val raw = feeState.text.toString().trim()
+                            val v = if (raw.isEmpty()) 0.0 else raw.toDoubleOrNull()
+                            if (v == null || !v.isFinite() || v < 0.0) {
+                                errorText = "调整金额格式无效"
+                                return@Button
+                            }
+                            if (adjustMode == 1) v else -v
+                        }
+                        if (amount - discount <= 0.0) {
+                            errorText = "优惠金额不能大于或等于转账金额"
+                            return@Button
+                        }
                         errorText = null
+                        submitting = true
                         viewModel.transferAsset(from, to, amount, discount, noteState.text.toString().trim())
                         onMessage("已完成转账")
                         onDismiss()
@@ -559,7 +697,7 @@ fun AssetTransferSheet(
                     Text("确认转账", style = MiuixTheme.textStyles.button)
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 }
@@ -583,17 +721,27 @@ fun BigItemEditorSheet(
     val noteState = rememberTextFieldState()
 
     var status by remember { mutableIntStateOf(BigItem.STATUS_ACTIVE) }
+    var submitting by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(show) {
+        if (!show) {
+            showDeleteConfirm = false
+            submitting = false
+        }
+    }
 
     LaunchedEffect(show, editingItem?.id) {
         if (!show) return@LaunchedEffect
         errorText = null
+        submitting = false
         if (editingItem != null) {
             nameState.edit { replace(0, length, editingItem.name.orEmpty()) }
             categoryState.edit { replace(0, length, editingItem.category.orEmpty()) }
             priceState.edit { replace(0, length, trimDouble(editingItem.purchasePrice)) }
-            monthsState.edit { replace(0, length, if (editingItem.expectedMonths > 0) editingItem.expectedMonths.toString() else "36") }
+            monthsState.edit { replace(0, length, if (editingItem.expectedMonths > 0) editingItem.expectedMonths.toString() else "0") }
             resaleState.edit { replace(0, length, if (editingItem.resalePrice > 0) trimDouble(editingItem.resalePrice) else "") }
             noteState.edit { replace(0, length, editingItem.note.orEmpty()) }
             status = editingItem.status.coerceIn(0, 2)
@@ -611,12 +759,13 @@ fun BigItemEditorSheet(
     TallyBottomSheet(
         show = show,
         title = if (editingItem != null) "编辑大件" else "新增大件",
+        scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(innerPadding)
                 .padding(horizontal = 4.dp),
         ) {
@@ -701,7 +850,9 @@ fun BigItemEditorSheet(
                 )
             }
             Button(
+                enabled = !submitting,
                 onClick = {
+                    if (!show || submitting) return@Button
                     val name = nameState.text.toString().trim()
                     if (name.isEmpty()) {
                         errorText = "请输入物品名称"
@@ -712,25 +863,41 @@ fun BigItemEditorSheet(
                         errorText = "请输入有效的购入价格"
                         return@Button
                     }
-                    val months = monthsState.text.toString().trim().toIntOrNull()?.coerceAtLeast(1) ?: 36
-                    errorText = null
-                    val target = editingItem ?: BigItem(
-                        name,
-                        categoryState.text.toString().trim().ifEmpty { "其他" },
-                        price,
-                        System.currentTimeMillis(),
-                        months,
-                    )
-                    target.name = name
-                    target.category = categoryState.text.toString().trim().ifEmpty { "其他" }
-                    target.purchasePrice = price
-                    target.expectedMonths = months
-                    target.status = status
-                    target.resalePrice = if (status == BigItem.STATUS_RESOLD) {
-                        resaleState.text.toString().trim().toDoubleOrNull() ?: 0.0
-                    } else {
-                        0.0
+                    val rawMonths = monthsState.text.toString().trim()
+                    val months = if (rawMonths.isEmpty()) 0 else {
+                        val m = rawMonths.toIntOrNull()
+                        if (m == null || m < 0) {
+                            errorText = "预期使用月数须为非负整数（0 表示不设期限）"
+                            return@Button
+                        }
+                        m
                     }
+                    val resale = if (status == BigItem.STATUS_RESOLD) {
+                        val raw = resaleState.text.toString().trim()
+                        if (raw.isEmpty()) 0.0 else {
+                            val r = raw.toDoubleOrNull()
+                            if (r == null || !r.isFinite() || r < 0.0) {
+                                errorText = "转卖回血金额格式无效"
+                                return@Button
+                            }
+                            r
+                        }
+                    } else 0.0
+                    errorText = null
+                    submitting = true
+                    val cat = categoryState.text.toString().trim().ifEmpty { "其他" }
+                    val target = if (editingItem != null) {
+                        BigItem(name, cat, price, editingItem.purchaseDate, months).apply {
+                            id = editingItem.id
+                            retireDate = editingItem.retireDate
+                            linkedTransactionId = editingItem.linkedTransactionId
+                            photoPath = editingItem.photoPath
+                        }
+                    } else {
+                        BigItem(name, cat, price, System.currentTimeMillis(), months)
+                    }
+                    target.status = status
+                    target.resalePrice = resale
                     target.retireDate = if (status != BigItem.STATUS_ACTIVE && target.retireDate <= 0L) {
                         System.currentTimeMillis()
                     } else if (status == BigItem.STATUS_ACTIVE) {
@@ -770,12 +937,12 @@ fun BigItemEditorSheet(
                         .padding(horizontal = 8.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 
     TallyConfirmDialog(
-        show = showDeleteConfirm,
+        show = show && showDeleteConfirm,
         title = "删除大件",
         summary = "确认删除「${editingItem?.name.orEmpty()}」吗？",
         confirmText = "删除",

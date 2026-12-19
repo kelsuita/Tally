@@ -1,5 +1,6 @@
 package com.example.budgetapp.ui.shell
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -8,14 +9,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.lerp
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -102,6 +107,7 @@ import com.example.budgetapp.ui.theme.LocalIsDarkTheme
 import com.example.budgetapp.ui.theme.LocalLiquidBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
+import com.example.budgetapp.ui.theme.LocalShellBackdrop
 import com.example.budgetapp.ui.theme.isWallpaperPaletteAvailable
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.viewmodel.FinanceViewModel
@@ -193,17 +199,15 @@ fun TallyApp(
 
     LaunchedEffect(requestedRoute) {
         if (requestedRoute != null) {
-            if (backStack.lastOrNull() != requestedRoute) {
-                backStack.add(requestedRoute)
-            }
+            backStack.removeAll { it == requestedRoute }
+            backStack.add(requestedRoute)
             onConsumeRequestedRoute()
         }
     }
 
     val pushRoute: (TallyRoute) -> Unit = { route ->
-        if (backStack.lastOrNull() != route) {
-            backStack.add(route)
-        }
+        backStack.removeAll { it == route }
+        backStack.add(route)
     }
     val popRoute: () -> Unit = {
         if (backStack.size > 1) {
@@ -281,9 +285,10 @@ fun TallyApp(
             entry<TallyRoute.AutomationSettings>(swipeDismiss = swipeDismiss) {
                 AutomationSettingsScreen(onBack = popRoute)
             }
-            entry<TallyRoute.AiChat>(swipeDismiss = swipeDismiss) {
+            entry<TallyRoute.AiChat>(swipeDismiss = swipeDismiss) { route ->
                 AiChatScreen(
                     viewModel = viewModel,
+                    screenshotPath = route.screenshotPath,
                     onBack = popRoute,
                     onOpenAiSettings = { pushRoute(TallyRoute.AiSettings) },
                 )
@@ -417,55 +422,71 @@ private fun TallyShell(
     val railState = rememberGlassNavigationRailState(initialExpanded = true)
 
     CompositionLocalProvider(
+        LocalShellBackdrop provides effectiveBackdrop,
         LocalPageBackdrop provides effectiveBackdrop,
         LocalLiquidBackdrop provides effectiveLiquidBackdrop,
         LocalSnackbarHostState provides snackbarHostState,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0),
-                snackbarHost = {
-                    SnackbarHost(
-                        state = snackbarHostState,
-                        modifier = Modifier.padding(bottom = if (wideWindow) 12.dp else 4.dp),
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+            snackbarHost = {
+                SnackbarHost(
+                    state = snackbarHostState,
+                    modifier = Modifier.padding(bottom = if (wideWindow) 12.dp else 4.dp),
+                )
+            },
+            bottomBar = {
+                if (!wideWindow) {
+                    val useLiquidBarLock = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
+                    TallyNavigationBar(
+                        items = navItems,
+                        selectedIndex = selection.selectedIndex.coerceIn(0, (navItems.size - 1).coerceAtLeast(0)),
+                        onSelect = { selection.select(it) },
+                        floating = appearance.floatingNavBar,
+                        style = appearance.floatingNavBarStyle,
+                        selectedColor = MiuixTheme.colorScheme.primary,
+                        background = pageBackground,
+                        backdrop = effectiveBackdrop,
+                        liquidBackdrop = effectiveLiquidBackdrop,
+                        isDark = isDark,
+                        liquidBarBlurRadiusPx = liquidBlurPx,
+                        modifier = if (useLiquidBarLock) {
+                            Modifier.lockBarGestures { barInteracting = it }
+                        } else {
+                            Modifier
+                        },
                     )
-                },
-                bottomBar = {
-                    if (!wideWindow) {
-                        TallyNavigationBar(
-                            items = navItems,
-                            selectedIndex = selection.selectedIndex,
-                            onSelect = { selection.select(it) },
-                            floating = appearance.floatingNavBar,
-                            style = appearance.floatingNavBarStyle,
-                            selectedColor = MiuixTheme.colorScheme.primary,
-                            background = pageBackground,
-                            backdrop = effectiveBackdrop,
-                            liquidBackdrop = effectiveLiquidBackdrop,
-                            isDark = isDark,
-                            liquidBarBlurRadiusPx = liquidBlurPx,
-                            modifier = Modifier.lockBarGestures { barInteracting = it },
-                        )
-                    }
-                },
-            ) { innerPadding ->
-                val railInset = if (wideWindow) 88.dp else 0.dp
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(pageBackground)
-                        .layerBackdrop(backdrop)
-                        .liquidLayerBackdrop(liquidBackdrop),
-                ) {
+                }
+            },
+        ) { innerPadding ->
+            val railInset = when {
+                !wideWindow -> 0.dp
+                glassActive && effectiveBackdrop != null -> lerp(0.dp, 262.dp, railState.progress)
+                else -> 88.dp
+            }
+            val pagerRecordModifier = Modifier
+                .fillMaxSize()
+                .background(pageBackground)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                .then(
+                    if (effectiveLiquidBackdrop != null && appearance.floatingNavBar && appearance.floatingNavBarStyle == 2) {
+                        Modifier.liquidLayerBackdrop(liquidBackdrop)
+                    } else {
+                        Modifier
+                    },
+                )
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = pagerRecordModifier) {
                     HorizontalPager(
                         state = pagerState,
+                        key = { idx -> navItems.getOrNull(idx)?.id ?: idx },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(start = railInset)
                             .then(
-                                if (crossAxis && !barInteracting) {
+                                if (crossAxis) {
                                     Modifier.pagerGestureOverride(
                                         pagerState = pagerState,
                                         flingBehavior = flingBehavior,
@@ -595,97 +616,98 @@ private fun TallyShell(
                     }
                 }
 
-                // 全部弹窗/抽屉保持在 Scaffold 宿主下常驻组合，确保退场动画完整
-                RecordEditorSheet(
-                    show = activeModal is ActiveModal.RecordEditor,
-                    editingTx = lastRecordModal.editingTx,
-                    initialDate = lastRecordModal.initialDate,
-                    assets = assets,
-                    ledgers = ledgers,
-                    multiLedgerEnabled = multiLedgerEnabled,
-                    activeLedgerId = activeLedgerId,
-                    viewModel = viewModel,
-                    onDismiss = { activeModal = null },
-                    onMessage = showMessage,
-                )
-                AssetEditorSheet(
-                    show = activeModal is ActiveModal.AssetEditor,
-                    editingAsset = lastAssetModal.editingAsset,
-                    viewModel = viewModel,
-                    onDismiss = { activeModal = null },
-                    onMessage = showMessage,
-                )
-                AssetTransferSheet(
-                    show = activeModal is ActiveModal.AssetTransfer,
-                    assets = assets,
-                    viewModel = viewModel,
-                    onDismiss = { activeModal = null },
-                    onMessage = showMessage,
-                )
-                BigItemEditorSheet(
-                    show = activeModal is ActiveModal.BigItemEditor,
-                    editingItem = lastBigItemModal.editingItem,
-                    viewModel = viewModel,
-                    onDismiss = { activeModal = null },
-                    onMessage = showMessage,
-                )
-                BudgetSettingSheet(
-                    show = activeModal is ActiveModal.BudgetSetting,
-                    month = lastBudgetModal.month,
-                    onDismiss = { activeModal = null },
-                    onSaved = { budgetRevision++ },
-                    onMessage = showMessage,
-                )
-                GoalEditorSheet(
-                    show = activeModal is ActiveModal.GoalEditor,
-                    editingGoal = lastGoalModal.editingGoal,
-                    viewModel = viewModel,
-                    onDismiss = { activeModal = null },
-                    onMessage = showMessage,
-                )
-                QuickReimburseDialog(
-                    show = activeModal is ActiveModal.QuickReimburse,
-                    tx = lastReimburseTx,
-                    assets = assets,
-                    viewModel = viewModel,
-                    onDismiss = { activeModal = null },
-                    onMessage = showMessage,
-                )
-            }
-
-            if (wideWindow) {
-                if (glassActive && effectiveBackdrop != null) {
-                    GlassNavigationRail(
-                        items = navItems.map {
-                            GlassNavigationItem(
-                                icon = it.icon,
-                                label = it.label,
-                                contentDescription = it.label,
-                            )
-                        },
-                        selectedIndex = selection.selectedIndex,
-                        onSelect = { selection.select(it) },
-                        backdrop = effectiveBackdrop,
-                        state = railState,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    NavigationRail(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 8.dp),
-                    ) {
-                        navItems.forEachIndexed { index, item ->
-                            NavigationRailItem(
-                                selected = selection.selectedIndex == index,
-                                onClick = { selection.select(index) },
-                                icon = item.icon,
-                                label = item.label,
-                            )
+                // 宽屏侧栏放在 Scaffold 内部（在 backdrop 外且在 MiuixPopupHost 之下）
+                if (wideWindow) {
+                    if (glassActive && effectiveBackdrop != null) {
+                        GlassNavigationRail(
+                            items = navItems.map {
+                                GlassNavigationItem(
+                                    icon = it.icon,
+                                    label = it.label,
+                                    contentDescription = it.label,
+                                )
+                            },
+                            selectedIndex = selection.selectedIndex.coerceIn(0, (navItems.size - 1).coerceAtLeast(0)),
+                            onSelect = { selection.select(it) },
+                            backdrop = effectiveBackdrop,
+                            state = railState,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        NavigationRail(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 8.dp),
+                        ) {
+                            navItems.forEachIndexed { index, item ->
+                                NavigationRailItem(
+                                    selected = selection.selectedIndex == index,
+                                    onClick = { selection.select(index) },
+                                    icon = item.icon,
+                                    label = item.label,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            // 全部弹窗/抽屉保持在 Scaffold 宿主下常驻组合，确保退场动画完整且位于侧栏上方
+            RecordEditorSheet(
+                show = activeModal is ActiveModal.RecordEditor,
+                editingTx = lastRecordModal.editingTx,
+                initialDate = lastRecordModal.initialDate,
+                assets = assets,
+                ledgers = ledgers,
+                multiLedgerEnabled = multiLedgerEnabled,
+                activeLedgerId = activeLedgerId,
+                viewModel = viewModel,
+                onDismiss = { activeModal = null },
+                onMessage = showMessage,
+            )
+            AssetEditorSheet(
+                show = activeModal is ActiveModal.AssetEditor,
+                editingAsset = lastAssetModal.editingAsset,
+                viewModel = viewModel,
+                onDismiss = { activeModal = null },
+                onMessage = showMessage,
+            )
+            AssetTransferSheet(
+                show = activeModal is ActiveModal.AssetTransfer,
+                assets = assets,
+                viewModel = viewModel,
+                onDismiss = { activeModal = null },
+                onMessage = showMessage,
+            )
+            BigItemEditorSheet(
+                show = activeModal is ActiveModal.BigItemEditor,
+                editingItem = lastBigItemModal.editingItem,
+                viewModel = viewModel,
+                onDismiss = { activeModal = null },
+                onMessage = showMessage,
+            )
+            BudgetSettingSheet(
+                show = activeModal is ActiveModal.BudgetSetting,
+                month = lastBudgetModal.month,
+                onDismiss = { activeModal = null },
+                onSaved = { budgetRevision++ },
+                onMessage = showMessage,
+            )
+            GoalEditorSheet(
+                show = activeModal is ActiveModal.GoalEditor,
+                editingGoal = lastGoalModal.editingGoal,
+                viewModel = viewModel,
+                onDismiss = { activeModal = null },
+                onMessage = showMessage,
+            )
+            QuickReimburseDialog(
+                show = activeModal is ActiveModal.QuickReimburse,
+                tx = lastReimburseTx,
+                assets = assets,
+                viewModel = viewModel,
+                onDismiss = { activeModal = null },
+                onMessage = showMessage,
+            )
         }
     }
 }
@@ -727,11 +749,11 @@ private fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBackground)
-                    .layerBackdrop(backdrop)
+                    .then(if (blurActive) Modifier.layerBackdrop(backdrop) else Modifier)
                     .scrollEndHaptic()
                     .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
                     .padding(contentPadding),
             ) {
                 SmallTitle(text = "个性化")
@@ -863,12 +885,15 @@ private fun AppearanceSettingsScreen(
     val wallpaperAvailable = remember(context) { isWallpaperPaletteAvailable(context) }
     val density = LocalDensity.current
     val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val previewMiuixBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val previewLiquidBackdrop = rememberLiquidLayerBackdrop {
         drawRect(pageBackground)
         drawContent()
     }
     var previewIndex by remember { mutableIntStateOf(0) }
     var previewInteracting by remember { mutableStateOf(false) }
+    var draftBlur by remember(appearance.liquidBarBlurRadius) { mutableStateOf(appearance.liquidBarBlurRadius) }
+    var draftScale by remember(appearance.uiScale) { mutableStateOf(appearance.uiScale) }
 
     val themeModeLabels = remember { listOf("跟随系统", "浅色模式", "深色模式") }
     val keyColorOptions = remember(wallpaperAvailable) {
@@ -914,11 +939,11 @@ private fun AppearanceSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBackground)
-                    .layerBackdrop(backdrop)
+                    .then(if (blurActive) Modifier.layerBackdrop(backdrop) else Modifier)
                     .scrollEndHaptic()
                     .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .verticalScroll(rememberScrollState(), enabled = !previewInteracting)
+                    .verticalScroll(rememberScrollState(), enabled = !previewInteracting, overscrollEffect = null)
                     .padding(contentPadding),
             ) {
                 SmallTitle(text = "主题与色彩")
@@ -1017,12 +1042,24 @@ private fun AppearanceSettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
-                                .height(88.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .liquidLayerBackdrop(previewLiquidBackdrop),
+                                .height(108.dp),
                             contentAlignment = Alignment.Center,
                         ) {
+                            val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .then(if (blurActive) Modifier.layerBackdrop(previewMiuixBackdrop) else Modifier)
+                                    .then(
+                                        if (blurActive && useLiquidPreview) {
+                                            Modifier.liquidLayerBackdrop(previewLiquidBackdrop)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            )
                             TallyNavigationBar(
                                 items = previewItems,
                                 selectedIndex = previewIndex,
@@ -1031,14 +1068,18 @@ private fun AppearanceSettingsScreen(
                                 style = appearance.floatingNavBarStyle,
                                 selectedColor = MiuixTheme.colorScheme.primary,
                                 background = pageBackground,
-                                backdrop = if (blurActive) backdrop else null,
-                                liquidBackdrop = if (blurActive) previewLiquidBackdrop else null,
+                                backdrop = if (blurActive) previewMiuixBackdrop else null,
+                                liquidBackdrop = if (blurActive && useLiquidPreview) previewLiquidBackdrop else null,
                                 isDark = isDark,
                                 liquidBarBlurRadiusPx = with(density) {
-                                    normalizeLiquidBlur(appearance.liquidBarBlurRadius).dp.toPx()
+                                    normalizeLiquidBlur(draftBlur).dp.toPx()
                                 },
                                 defaultWindowInsetsPadding = false,
-                                modifier = Modifier.lockBarGestures { previewInteracting = it },
+                                modifier = if (useLiquidPreview) {
+                                    Modifier.lockBarGestures { previewInteracting = it }
+                                } else {
+                                    Modifier
+                                },
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -1060,12 +1101,13 @@ private fun AppearanceSettingsScreen(
                             HorizontalDivider()
                             SliderPreference(
                                 title = "Liquid Glass 模糊强度",
-                                value = appearance.liquidBarBlurRadius,
+                                value = draftBlur,
                                 valueRange = LIQUID_BLUR_MIN..LIQUID_BLUR_MAX,
-                                onValueChange = {
-                                    onUpdateAppearance(appearance.copy(liquidBarBlurRadius = normalizeLiquidBlur(it)))
+                                onValueChange = { draftBlur = normalizeLiquidBlur(it) },
+                                onValueChangeFinished = {
+                                    onUpdateAppearance(appearance.copy(liquidBarBlurRadius = normalizeLiquidBlur(draftBlur)))
                                 },
-                                summary = "${appearance.liquidBarBlurRadius.roundToInt()} dp",
+                                summary = "${draftBlur.roundToInt()} dp",
                             )
                         }
                     }
@@ -1094,13 +1136,13 @@ private fun AppearanceSettingsScreen(
                     HorizontalDivider()
                     SliderPreference(
                         title = "全局界面缩放",
-                        value = appearance.uiScale,
+                        value = draftScale,
                         valueRange = UI_SCALE_MIN..UI_SCALE_MAX,
-                        onValueChange = {
-                            val snapped = (it * 20f).roundToInt() / 20f
-                            onUpdateAppearance(appearance.copy(uiScale = normalizeUiScale(snapped)))
+                        onValueChange = { draftScale = normalizeUiScale((it * 20f).roundToInt() / 20f) },
+                        onValueChangeFinished = {
+                            onUpdateAppearance(appearance.copy(uiScale = normalizeUiScale(draftScale)))
                         },
-                        summary = "${(appearance.uiScale * 100f).roundToInt()}%",
+                        summary = "${(draftScale * 100f).roundToInt()}%",
                     )
                 }
 
@@ -1172,12 +1214,29 @@ private fun AppLockOverlay(
     val pinState = rememberTextFieldState()
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    BackHandler(enabled = true) { /* 锁定期间拦截系统返回 */ }
+    LaunchedEffect(Unit) {
+        onRequestBiometric?.invoke()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(LocalPageBackground.current)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                }
+            }
             .imePadding()
-            .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal).asPaddingValues()),
+            .padding(
+                WindowInsets.systemBars
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal)
+                    .asPaddingValues(),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Card(
@@ -1217,6 +1276,10 @@ private fun AppLockOverlay(
                         if (length > 0) {
                             replace(0, length, "•".repeat(length))
                         }
+                    },
+                    onKeyboardAction = {
+                        val ok = onVerifyPassword(pinState.text.toString())
+                        errorMessage = if (ok) null else "密码不正确，请重试"
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth(),

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -36,9 +37,11 @@ import com.example.budgetapp.ui.components.formatDateTime
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.primaryButtonColors
+import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.util.DemoModeManager
 import com.example.budgetapp.util.TransactionDedupEngine
 import com.example.budgetapp.viewmodel.FinanceViewModel
+import com.example.budgetapp.widget.WidgetUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,25 +104,82 @@ fun BackupSyncScreen(
     var demoMode by remember { mutableStateOf(DemoModeManager.isDemoMode(context)) }
     var showDemoConfirm by remember { mutableStateOf(false) }
 
-    fun persistBackupData(data: BackupData): Pair<Int, Int> {
-        var txCount = 0
-        var assetCount = 0
-        data.records?.forEach { t ->
-            t.id = 0
-            viewModel.addTransaction(t)
-            txCount++
+    suspend fun persistBackupData(data: BackupData, replaceAll: Boolean): Pair<Int, Int> =
+        withContext(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(context.applicationContext)
+            var txCount = 0
+            var assetCount = 0
+            db.runInTransaction {
+                val assetIdMap = HashMap<Int, Int>()
+                if (replaceAll) {
+                    db.transactionDao().deleteAll()
+                    db.assetAccountDao().deleteAll()
+                    db.goalDao().deleteAll()
+                    if (data.recurringRules != null) {
+                        db.recurringRuleDao().deleteAll()
+                    }
+                    if (data.bigItems != null) {
+                        db.bigItemDao().deleteAll()
+                    }
+                }
+                data.assets?.forEach { a ->
+                    val oldId = a.id
+                    a.id = 0
+                    val newId = db.assetAccountDao().insertAndGetId(a).toInt()
+                    if (oldId > 0) assetIdMap[oldId] = newId
+                    assetCount++
+                }
+                data.records?.forEach { t ->
+                    t.id = 0
+                    if (t.assetId > 0) {
+                        val mapped = assetIdMap[t.assetId]
+                        if (mapped != null) {
+                            t.assetId = mapped
+                        } else if (replaceAll) {
+                            t.assetId = 0
+                        }
+                    }
+                    if (t.reimburseAssetId > 0) {
+                        val mapped = assetIdMap[t.reimburseAssetId]
+                        if (mapped != null) {
+                            t.reimburseAssetId = mapped
+                        } else if (replaceAll) {
+                            t.reimburseAssetId = 0
+                        }
+                    }
+                    db.transactionDao().insert(t)
+                    txCount++
+                }
+                data.goals?.forEach { g ->
+                    g.id = 0
+                    db.goalDao().insert(g)
+                }
+                data.recurringRules?.forEach { rule ->
+                    rule.id = 0
+                    db.recurringRuleDao().insert(rule)
+                }
+                data.bigItems?.forEach { item ->
+                    item.id = 0
+                    if (item.linkedTransactionId > 0) item.linkedTransactionId = 0
+                    db.bigItemDao().insert(item)
+                }
+            }
+            if (!data.expenseCategories.isNullOrEmpty()) {
+                CategoryManager.saveExpenseCategories(context, data.expenseCategories)
+            }
+            if (!data.incomeCategories.isNullOrEmpty()) {
+                CategoryManager.saveIncomeCategories(context, data.incomeCategories)
+            }
+            data.subCategoryMap?.forEach { (parent, subs) ->
+                if (!parent.isNullOrBlank() && subs != null) {
+                    CategoryManager.saveSubCategories(context, parent, subs)
+                }
+            }
+            WidgetUtils.updateAllWidgets(context.applicationContext)
+            txCount to assetCount
         }
-        data.assets?.forEach { a ->
-            a.id = 0
-            viewModel.addAsset(a)
-            assetCount++
-        }
-        data.goals?.forEach { g ->
-            g.id = 0
-            viewModel.insertGoal(g)
-        }
-        return txCount to assetCount
-    }
+
+    fun todayTag(): String = SimpleDateFormat("yyyyMMdd_HHmm", Locale.CHINA).format(Date())
 
     val exportZipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
@@ -151,12 +211,14 @@ fun BackupSyncScreen(
         scope.launch {
             isBusy = true
             val result = withContext(Dispatchers.IO) {
-                runCatching { BackupManager.importFromZip(context, uri) }
+                runCatching {
+                    val data = BackupManager.importFromZip(context, uri)
+                    persistBackupData(data, replaceAll = true)
+                }
             }
             isBusy = false
-            result.onSuccess { data ->
-                val (txCount, assetCount) = persistBackupData(data)
-                notify("导入完成：$txCount 笔账单，$assetCount 个账户")
+            result.onSuccess { (txCount, assetCount) ->
+                notify("恢复完成：$txCount 笔账单，$assetCount 个账户")
             }.onFailure { err ->
                 notify("导入失败：${err.message}")
             }
@@ -164,7 +226,7 @@ fun BackupSyncScreen(
     }
 
     val exportExcelLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -181,7 +243,7 @@ fun BackupSyncScreen(
                 }
             }
             isBusy = false
-            notify(if (result.isSuccess) "Excel 导出成功" else "导出失败：${result.exceptionOrNull()?.message}")
+            notify(if (result.isSuccess) "CSV 表格导出成功（Excel 可直接打开）" else "导出失败：${result.exceptionOrNull()?.message}")
         }
     }
 
@@ -192,12 +254,14 @@ fun BackupSyncScreen(
         scope.launch {
             isBusy = true
             val result = withContext(Dispatchers.IO) {
-                runCatching { BackupManager.importFromExcel(context, uri) }
+                runCatching {
+                    val data = BackupManager.importFromExcel(context, uri)
+                    persistBackupData(data, replaceAll = false)
+                }
             }
             isBusy = false
-            result.onSuccess { data ->
-                val (txCount, assetCount) = persistBackupData(data)
-                notify("Excel 导入完成：$txCount 笔账单，$assetCount 个账户")
+            result.onSuccess { (txCount, assetCount) ->
+                notify("表格导入完成：$txCount 笔账单，$assetCount 个账户")
             }.onFailure { err ->
                 notify("导入失败：${err.message}")
             }
@@ -215,7 +279,7 @@ fun BackupSyncScreen(
                 runCatching {
                     val db = AppDatabase.getDatabase(context.applicationContext)
                     val assets = db.assetAccountDao().allAssetsSync
-                    when (source) {
+                    val data = when (source) {
                         "WECHAT" -> BackupManager.importFromWeChat(context, uri, assets)
                         "ALIPAY" -> BackupManager.importFromAlipay(context, uri, assets)
                         "YIMU" -> BackupManager.importFromYimu(context, uri, assets)
@@ -226,11 +290,11 @@ fun BackupSyncScreen(
                         "XIAOQING" -> BackupManager.importFromXiaoqing(context, uri, assets)
                         else -> BackupManager.importFromVerifin(context, uri, assets)
                     }
+                    persistBackupData(data, replaceAll = false)
                 }
             }
             isBusy = false
-            result.onSuccess { data ->
-                val (txCount, _) = persistBackupData(data)
+            result.onSuccess { (txCount, _) ->
                 notify("第三方账单导入完成：$txCount 笔")
             }.onFailure { err ->
                 notify("导入失败：${err.message}")
@@ -238,13 +302,158 @@ fun BackupSyncScreen(
         }
     }
 
-    val dateTag = remember { SimpleDateFormat("yyyyMMdd_HHmm", Locale.CHINA).format(Date()) }
-
     TallySecondaryScaffold(
         title = "备份与同步",
         subtitle = if (isBusy) "正在处理..." else "",
         onBack = onBack,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            // 第三方账单源选择抽屉
+            TallyBottomSheet(
+                show = showImportPicker,
+                title = "选择第三方账单来源",
+                onDismissRequest = { showImportPicker = false },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        THIRD_PARTY_SOURCES.forEach { (key, label) ->
+                            TallyTagChip(
+                                text = label,
+                                selected = selectedThirdParty == key,
+                                onClick = {
+                                    selectedThirdParty = key
+                                    showImportPicker = false
+                                    importThirdPartyLauncher.launch(arrayOf("*/*"))
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+
+            // 重复账单清理抽屉
+            TallyBottomSheet(
+                show = showDedupSheet,
+                title = "重复账单扫描结果",
+                onDismissRequest = { showDedupSheet = false },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    if (duplicateGroups.isEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "未发现重复账单，账本数据非常干净！",
+                                style = MiuixTheme.textStyles.body1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(20.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = if (duplicateGroups.size > 20) {
+                                "共发现 ${duplicateGroups.size} 组疑似重复账单（以下预览前 20 组，清理将处理全部）"
+                            } else {
+                                "共发现 ${duplicateGroups.size} 组疑似重复账单"
+                            },
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            duplicateGroups.take(20).forEachIndexed { idx, group ->
+                                val first = group.transactions.firstOrNull()
+                                if (first != null) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(
+                                            text = "${first.category ?: "未分类"} · ${formatMoney(first.amount, first.currencySymbol ?: "¥")}（${group.transactions.size} 笔）",
+                                            style = MiuixTheme.textStyles.headline2,
+                                        )
+                                        Text(
+                                            text = formatDateTime(first.date),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                    if (idx < duplicateGroups.lastIndex && idx < 19) {
+                                        HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        TextButton(
+                            text = if (isBusy) "清理中..." else "一键保留每组最新并删除多余",
+                            enabled = !isBusy,
+                            onClick = {
+                                if (isBusy) return@TextButton
+                                scope.launch {
+                                    isBusy = true
+                                    val toDelete = duplicateGroups.flatMap { g ->
+                                        g.transactions.filter { it.id != g.recommendedKeepId }
+                                    }
+                                    val res = withContext(Dispatchers.IO) {
+                                        runCatching { TransactionDedupEngine.deleteDuplicatesAndRollbackSync(context, toDelete) }
+                                    }
+                                    isBusy = false
+                                    res.onSuccess { removed ->
+                                        duplicateGroups = emptyList()
+                                        showDedupSheet = false
+                                        notify("已清理 $removed 笔重复账单")
+                                    }.onFailure { err ->
+                                        notify("清理失败：${err.message}")
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColors(
+                                color = MiuixTheme.colorScheme.errorContainer,
+                                textColor = MiuixTheme.colorScheme.error,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+
+            TallyConfirmDialog(
+                show = showDemoConfirm,
+                title = if (demoMode) "退出演示模式" else "开启演示模式",
+                summary = if (demoMode) "将恢复你真实的账本数据并重启应用。" else "将临时切换至演示数据集并重启应用，原数据安全保留。",
+                confirmText = "确认并重启",
+                onDismiss = { showDemoConfirm = false },
+                onConfirm = {
+                    isBusy = true
+                    if (demoMode) {
+                        DemoModeManager.disableDemoMode(context) {
+                            demoMode = false
+                            isBusy = false
+                            DemoModeManager.restartToMain(context)
+                        }
+                    } else {
+                        DemoModeManager.enableDemoMode(context) {
+                            demoMode = true
+                            isBusy = false
+                            DemoModeManager.restartToMain(context)
+                        }
+                    }
+                },
+            )
+        },
     ) { _ ->
         SmallTitle(text = "本地备份与导出")
         Card(
@@ -257,27 +466,27 @@ fun BackupSyncScreen(
                 title = "导出完整 ZIP 备份",
                 summary = "包含全量账单、资产账户、储蓄目标及配置",
                 enabled = !isBusy,
-                onClick = { exportZipLauncher.launch("tally_backup_$dateTag.zip") },
+                onClick = { exportZipLauncher.launch("tally_backup_${todayTag()}.zip") },
             )
             HorizontalDivider()
             ArrowPreference(
                 title = "从 ZIP 备份恢复",
-                summary = "选择本地导出的备份包导入",
+                summary = "用本地备份包完整替换当前数据",
                 enabled = !isBusy,
                 onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
             )
             HorizontalDivider()
             ArrowPreference(
-                title = "导出 Excel 表格",
-                summary = "导出为 .xlsx 便于电脑查看与归档",
+                title = "导出 CSV 表格（Excel 可直接打开）",
+                summary = "UTF-8 CSV 格式，便于电脑查看与归档",
                 enabled = !isBusy,
-                onClick = { exportExcelLauncher.launch("tally_export_$dateTag.xlsx") },
+                onClick = { exportExcelLauncher.launch("tally_export_${todayTag()}.csv") },
             )
             HorizontalDivider()
             ArrowPreference(
-                title = "导入 Excel 表格",
+                title = "导入 CSV 表格",
                 enabled = !isBusy,
-                onClick = { importExcelLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "*/*")) },
+                onClick = { importExcelLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) },
             )
             HorizontalDivider()
             ArrowPreference(
@@ -305,7 +514,12 @@ fun BackupSyncScreen(
                 checked = autoSync,
                 onCheckedChange = {
                     autoSync = it
-                    webdavPrefs.edit().putBoolean("webdav_auto_sync", it).apply()
+                    webdavPrefs.edit()
+                        .putBoolean("webdav_auto_sync", it)
+                        .putString("webdav_url", urlState.text.toString().trim())
+                        .putString("webdav_username", userState.text.toString().trim())
+                        .putString("webdav_password", pwdState.text.toString())
+                        .apply()
                 },
             )
             HorizontalDivider()
@@ -332,6 +546,9 @@ fun BackupSyncScreen(
                     label = "应用密码",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    outputTransformation = OutputTransformation {
+                        if (length > 0) replace(0, length, "•".repeat(length))
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
@@ -399,11 +616,13 @@ fun BackupSyncScreen(
                             scope.launch {
                                 isBusy = true
                                 val res = withContext(Dispatchers.IO) {
-                                    runCatching { BackupManager.downloadFromWebDAV(context, u, usr, pwd) }
+                                    runCatching {
+                                        val data = BackupManager.downloadFromWebDAV(context, u, usr, pwd)
+                                        persistBackupData(data, replaceAll = true)
+                                    }
                                 }
                                 isBusy = false
-                                res.onSuccess { data ->
-                                    val (txCount, assetCount) = persistBackupData(data)
+                                res.onSuccess { (txCount, assetCount) ->
                                     notify("云端恢复完成：$txCount 笔账单，$assetCount 个账户")
                                 }.onFailure { err ->
                                     notify("恢复失败：${err.message}")
@@ -428,7 +647,7 @@ fun BackupSyncScreen(
         ) {
             ArrowPreference(
                 title = "重复账单扫描与清理",
-                summary = "自动检测金额、日期与分类完全一致的重复记录",
+                summary = "检测相同收支类型、金额且 10 分钟内重复的账单",
                 enabled = !isBusy,
                 onClick = {
                     scope.launch {
@@ -453,138 +672,4 @@ fun BackupSyncScreen(
             )
         }
     }
-
-    // 第三方账单源选择抽屉
-    TallyBottomSheet(
-        show = showImportPicker,
-        title = "选择第三方账单来源",
-        onDismissRequest = { showImportPicker = false },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp),
-        ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                THIRD_PARTY_SOURCES.forEach { (key, label) ->
-                    TallyTagChip(
-                        text = label,
-                        selected = selectedThirdParty == key,
-                        onClick = {
-                            selectedThirdParty = key
-                            showImportPicker = false
-                            importThirdPartyLauncher.launch(arrayOf("*/*"))
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-
-    // 重复账单清理抽屉
-    TallyBottomSheet(
-        show = showDedupSheet,
-        title = "重复账单扫描结果",
-        onDismissRequest = { showDedupSheet = false },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp),
-        ) {
-            if (duplicateGroups.isEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "未发现重复账单，账本数据非常干净！",
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(20.dp),
-                    )
-                }
-            } else {
-                Text(
-                    text = "共发现 ${duplicateGroups.size} 组疑似重复账单",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Spacer(Modifier.height(8.dp))
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    duplicateGroups.take(20).forEachIndexed { idx, group ->
-                        val first = group.transactions.firstOrNull()
-                        if (first != null) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(
-                                    text = "${first.category ?: "未分类"} · ${formatMoney(first.amount, first.currencySymbol ?: "¥")}（${group.transactions.size} 笔）",
-                                    style = MiuixTheme.textStyles.headline2,
-                                )
-                                Text(
-                                    text = formatDateTime(first.date),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                            if (idx < duplicateGroups.lastIndex && idx < 19) {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                TextButton(
-                    text = "一键保留每组最新并删除多余",
-                    onClick = {
-                        scope.launch {
-                            val toDelete = duplicateGroups.flatMap { g ->
-                                g.transactions.filter { it.id != g.recommendedKeepId }
-                            }
-                            val removed = withContext(Dispatchers.IO) {
-                                TransactionDedupEngine.deleteDuplicatesAndRollbackSync(context, toDelete)
-                            }
-                            duplicateGroups = emptyList()
-                            showDedupSheet = false
-                            notify("已清理 $removed 笔重复账单")
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        color = MiuixTheme.colorScheme.errorContainer,
-                        textColor = MiuixTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-
-    TallyConfirmDialog(
-        show = showDemoConfirm,
-        title = if (demoMode) "退出演示模式" else "开启演示模式",
-        summary = if (demoMode) "将恢复你真实的账本数据。" else "将临时切换至演示数据集，原数据安全保留。",
-        confirmText = "确认",
-        onDismiss = { showDemoConfirm = false },
-        onConfirm = {
-            isBusy = true
-            if (demoMode) {
-                DemoModeManager.disableDemoMode(context) {
-                    demoMode = false
-                    isBusy = false
-                    notify("已退出演示模式")
-                }
-            } else {
-                DemoModeManager.enableDemoMode(context) {
-                    demoMode = true
-                    isBusy = false
-                    notify("已开启演示模式")
-                }
-            }
-        },
-    )
 }

@@ -499,7 +499,9 @@ object FinancialReportGenerator {
             OutputStreamWriter(conn.outputStream, StandardCharsets.UTF_8).use { it.write(payload.toString()) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
+            val body = stream?.let { s ->
+                BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() }
+            }.orEmpty()
             conn.disconnect()
 
             if (code !in 200..299) {

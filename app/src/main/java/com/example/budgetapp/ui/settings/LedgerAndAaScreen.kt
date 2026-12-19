@@ -97,6 +97,8 @@ fun LedgerManagerScreen(
     var showCreateNormal by remember { mutableStateOf(false) }
     var showCreateAa by remember { mutableStateOf(false) }
     var deletingLedger by remember { mutableStateOf<LedgerEntity?>(null) }
+    var lastDeletingLedgerName by remember { mutableStateOf("") }
+    if (deletingLedger != null) lastDeletingLedgerName = deletingLedger?.name.orEmpty()
 
     val nameState = rememberTextFieldState()
     val descState = rememberTextFieldState()
@@ -108,6 +110,120 @@ fun LedgerManagerScreen(
         title = "多账本与 AA",
         onBack = onBack,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            // 新建普通账本
+            TallyDialog(
+                show = showCreateNormal,
+                title = "新建账本",
+                onDismissRequest = { showCreateNormal = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextField(
+                        state = nameState,
+                        label = "账本名称（最多 4 字）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextField(
+                        state = descState,
+                        label = "备注（选填）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        TextButton(text = "取消", onClick = { showCreateNormal = false }, modifier = Modifier.weight(1f))
+                        TextButton(
+                            text = "创建",
+                            onClick = {
+                                val name = nameState.text.toString().trim()
+                                if (name.isEmpty()) {
+                                    notify("请输入账本名称")
+                                    return@TextButton
+                                }
+                                if (name.length > LedgerManager.MAX_NAME_LENGTH) {
+                                    notify("账本名称最多 ${LedgerManager.MAX_NAME_LENGTH} 个字")
+                                    return@TextButton
+                                }
+                                viewModel.createLedger(name, descState.text.toString().trim(), LedgerEntity.TYPE_NORMAL, true) { _ ->
+                                    notify("已创建账本「$name」")
+                                }
+                                showCreateNormal = false
+                            },
+                            colors = primaryTextButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            // 新建 AA 账本
+            TallyDialog(
+                show = showCreateAa,
+                title = "新建 AA 账本",
+                onDismissRequest = { showCreateAa = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextField(
+                        state = nameState,
+                        label = "账本名称（如 毕业旅行）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextField(
+                        state = ownerState,
+                        label = "你的昵称",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        TextButton(text = "取消", onClick = { showCreateAa = false }, modifier = Modifier.weight(1f))
+                        TextButton(
+                            text = "创建",
+                            onClick = {
+                                val name = nameState.text.toString().trim()
+                                if (name.isEmpty()) {
+                                    notify("请输入 AA 账本名称")
+                                    return@TextButton
+                                }
+                                val nick = ownerState.text.toString().trim().ifEmpty { "我" }
+                                viewModel.createAaLedger(name, descState.text.toString().trim(), nick) { id ->
+                                    scope.launch {
+                                        if (id > 0L) onOpenAaLedger(id)
+                                    }
+                                }
+                                showCreateAa = false
+                            },
+                            colors = primaryTextButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            TallyConfirmDialog(
+                show = deletingLedger != null,
+                title = "删除账本",
+                summary = "删除「$lastDeletingLedgerName」后，其下账单将迁移至默认账本。",
+                confirmText = "删除",
+                destructive = true,
+                onDismiss = { deletingLedger = null },
+                onConfirm = {
+                    deletingLedger?.let { l ->
+                        viewModel.deleteLedger(l.id, true) { msg ->
+                            notify(msg ?: "已删除账本")
+                        }
+                    }
+                },
+            )
+        },
     ) { _ ->
         Card(
             modifier = Modifier
@@ -318,113 +434,6 @@ fun LedgerManagerScreen(
             }
         }
     }
-
-    // 新建普通账本
-    TallyDialog(
-        show = showCreateNormal,
-        title = "新建账本",
-        onDismissRequest = { showCreateNormal = false },
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            TextField(
-                state = nameState,
-                label = "账本名称（最多 4 字）",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            TextField(
-                state = descState,
-                label = "备注（选填）",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextButton(text = "取消", onClick = { showCreateNormal = false }, modifier = Modifier.weight(1f))
-                TextButton(
-                    text = "创建",
-                    onClick = {
-                        val name = nameState.text.toString().trim()
-                        if (name.isEmpty()) {
-                            notify("请输入账本名称")
-                            return@TextButton
-                        }
-                        viewModel.createLedger(name, descState.text.toString().trim(), LedgerEntity.TYPE_NORMAL, true) { _ ->
-                            notify("已创建账本「$name」")
-                        }
-                        showCreateNormal = false
-                    },
-                    colors = primaryTextButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    // 新建 AA 账本
-    TallyDialog(
-        show = showCreateAa,
-        title = "新建 AA 账本",
-        onDismissRequest = { showCreateAa = false },
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            TextField(
-                state = nameState,
-                label = "账本名称（如 毕业旅行）",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            TextField(
-                state = ownerState,
-                label = "你的昵称",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextButton(text = "取消", onClick = { showCreateAa = false }, modifier = Modifier.weight(1f))
-                TextButton(
-                    text = "创建",
-                    onClick = {
-                        val name = nameState.text.toString().trim()
-                        if (name.isEmpty()) {
-                            notify("请输入 AA 账本名称")
-                            return@TextButton
-                        }
-                        val nick = ownerState.text.toString().trim().ifEmpty { "我" }
-                        viewModel.createAaLedger(name, descState.text.toString().trim(), nick) { id ->
-                            if (id > 0L) onOpenAaLedger(id)
-                        }
-                        showCreateAa = false
-                    },
-                    colors = primaryTextButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    TallyConfirmDialog(
-        show = deletingLedger != null,
-        title = "删除账本",
-        summary = "删除「${deletingLedger?.name.orEmpty()}」后，其下账单将迁移至默认账本。",
-        confirmText = "删除",
-        destructive = true,
-        onDismiss = { deletingLedger = null },
-        onConfirm = {
-            deletingLedger?.let { l ->
-                viewModel.deleteLedger(l.id, true) { msg ->
-                    notify(msg ?: "已删除账本")
-                }
-            }
-        },
-    )
 }
 
 /**
@@ -445,16 +454,19 @@ fun AaLedgerScreen(
 
     val ledger by viewModel.getLedgerByIdLive(ledgerId).observeAsStateLocal(null)
     val members by viewModel.getAaActiveMembers(ledgerId).observeAsStateLocal(emptyList())
+    val allMembers by viewModel.getAaAllMembers(ledgerId).observeAsStateLocal(emptyList())
     val expenses by viewModel.getAaActiveExpenses(ledgerId).observeAsStateLocal(emptyList())
 
     LaunchedEffect(ledgerId) {
         viewModel.ensureDefaultAaOwnerIfEmpty(ledgerId)
     }
 
-    val settlement = remember(members, expenses) {
-        AaSplitCalculator.calculateSettlement(members, expenses)
+    val settlement = remember(allMembers, expenses) {
+        AaSplitCalculator.calculateSettlement(allMembers.ifEmpty { members }, expenses)
     }
-    val memberMap = remember(members) { members.associateBy { it.memberId } }
+    val memberMap = remember(allMembers, members) {
+        (allMembers.ifEmpty { members }).associateBy { it.memberId }
+    }
 
     var showAddMember by remember { mutableStateOf(false) }
     var showAddExpense by remember { mutableStateOf(false) }
@@ -463,14 +475,178 @@ fun AaLedgerScreen(
     val titleState = rememberTextFieldState()
     val amountState = rememberTextFieldState()
     var payerIndex by remember { mutableIntStateOf(0) }
-    var selectedCategory by remember { mutableStateOf("餐饮") }
     val expenseCats = remember { CategoryManager.getExpenseCategories(context) }
+    var selectedCategory by remember { mutableStateOf(expenseCats.firstOrNull().orEmpty().ifBlank { "餐饮" }) }
 
     TallySecondaryScaffold(
         title = ledger?.name ?: "AA 账本",
         subtitle = "${members.size} 位成员 · ${expenses.size} 笔消费",
         onBack = onBack,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            TallyDialog(
+                show = showAddMember,
+                title = "添加成员",
+                onDismissRequest = { showAddMember = false },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextField(
+                        state = memberNameState,
+                        label = "成员昵称",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        TextButton(text = "取消", onClick = { showAddMember = false }, modifier = Modifier.weight(1f))
+                        TextButton(
+                            text = "添加",
+                            onClick = {
+                                val name = memberNameState.text.toString().trim()
+                                if (name.isEmpty()) return@TextButton
+                                viewModel.addAaMember(ledgerId, name) { notify("已添加成员「$name」") }
+                                showAddMember = false
+                            },
+                            colors = primaryTextButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            TallyBottomSheet(
+                show = showAddExpense,
+                title = "记一笔 AA（全员均摊）",
+                onDismissRequest = { showAddExpense = false },
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(innerPadding)
+                        .padding(horizontal = 4.dp),
+                ) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            TextField(
+                                state = titleState,
+                                label = "消费标题（如 晚饭火锅）",
+                                useLabelAsPlaceholder = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TextField(
+                                state = amountState,
+                                label = "总金额（元）",
+                                useLabelAsPlaceholder = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (members.isNotEmpty()) {
+                            HorizontalDivider()
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "付款人",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    val safePayer = payerIndex.coerceIn(0, members.lastIndex)
+                                    members.forEachIndexed { idx, m ->
+                                        TallyTagChip(
+                                            text = m.nickname,
+                                            selected = safePayer == idx,
+                                            onClick = { payerIndex = idx },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalDivider()
+                        FlowRow(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            expenseCats.take(8).forEach { cat ->
+                                TallyTagChip(
+                                    text = cat,
+                                    selected = selectedCategory == cat,
+                                    onClick = { selectedCategory = cat },
+                                )
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            val cents = AaSplitCalculator.parseYuanToCents(amountState.text.toString().trim())
+                            if (cents == null || cents <= 0L) {
+                                notify("请输入有效的消费金额")
+                                return@Button
+                            }
+                            if (members.isEmpty()) {
+                                notify("请先添加成员")
+                                return@Button
+                            }
+                            val payer = members[payerIndex.coerceIn(0, members.lastIndex)]
+                            val shares = AaSplitCalculator.splitEqual(cents, members.map { it.memberId })
+                            val now = System.currentTimeMillis()
+                            val expense = SplitExpenseEntity(
+                                ledgerId,
+                                cents,
+                                titleState.text.toString().trim().ifEmpty { selectedCategory },
+                                selectedCategory,
+                                "",
+                                payer.memberId,
+                                SplitExpenseEntity.MODE_EQUAL,
+                                AaSplitCalculator.serializeShares(shares),
+                                now,
+                            )
+                            viewModel.upsertAaExpense(expense)
+                            notify("已记录 AA 消费")
+                            showAddExpense = false
+                        },
+                        colors = primaryButtonColors(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        Text("保存", style = MiuixTheme.textStyles.button)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+
+            TallyConfirmDialog(
+                show = deletingExpense != null,
+                title = "删除 AA 记录",
+                summary = "确认删除这笔 AA 消费吗？",
+                confirmText = "删除",
+                destructive = true,
+                onDismiss = { deletingExpense = null },
+                onConfirm = {
+                    deletingExpense?.let {
+                        viewModel.softDeleteAaExpense(it.expenseId)
+                        notify("已删除 AA 记录")
+                    }
+                },
+            )
+        },
         actions = {
             SecondaryTopBarIcon(
                 icon = TallyIcons.Add,
@@ -535,7 +711,7 @@ fun AaLedgerScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "总消费 ${AaSplitCalculator.formatCents(settlement.totalExpenseCents)}",
+                    text = "总消费 ¥${AaSplitCalculator.formatCents(settlement.totalExpenseCents)}",
                     style = MiuixTheme.textStyles.headline2,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
@@ -554,7 +730,8 @@ fun AaLedgerScreen(
                             else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                         }
                         Text(
-                            text = (if (mb.netBalanceCents > 0) "+" else "") + AaSplitCalculator.formatCents(mb.netBalanceCents),
+                            text = (if (mb.netBalanceCents > 0) "+¥" else if (mb.netBalanceCents < 0) "-¥" else "¥") +
+                                AaSplitCalculator.formatCents(kotlin.math.abs(mb.netBalanceCents)),
                             style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                             color = color,
                         )
@@ -564,7 +741,7 @@ fun AaLedgerScreen(
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     settlement.transfers.forEach { t ->
                         Text(
-                            text = "${t.fromName} → ${t.toName}：${AaSplitCalculator.formatCents(t.amountCents)}",
+                            text = "${t.fromName} → ${t.toName}：¥${AaSplitCalculator.formatCents(t.amountCents)}",
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.padding(vertical = 2.dp),
@@ -610,7 +787,7 @@ fun AaLedgerScreen(
                             )
                         }
                         Text(
-                            text = AaSplitCalculator.formatCents(exp.totalAmount),
+                            text = "¥${AaSplitCalculator.formatCents(exp.totalAmount)}",
                             style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
                             color = FinanceColors.expense,
                         )
@@ -630,155 +807,6 @@ fun AaLedgerScreen(
             }
         }
     }
-
-    TallyDialog(
-        show = showAddMember,
-        title = "添加成员",
-        onDismissRequest = { showAddMember = false },
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            TextField(
-                state = memberNameState,
-                label = "成员昵称",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextButton(text = "取消", onClick = { showAddMember = false }, modifier = Modifier.weight(1f))
-                TextButton(
-                    text = "添加",
-                    onClick = {
-                        val name = memberNameState.text.toString().trim()
-                        if (name.isEmpty()) return@TextButton
-                        viewModel.addAaMember(ledgerId, name) { notify("已添加成员「$name」") }
-                        showAddMember = false
-                    },
-                    colors = primaryTextButtonColors(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-
-    TallyBottomSheet(
-        show = showAddExpense,
-        title = "记一笔 AA（全员均摊）",
-        onDismissRequest = { showAddExpense = false },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 4.dp),
-        ) {
-            val memberNames = remember(members) { members.map { it.nickname } }
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    TextField(
-                        state = titleState,
-                        label = "消费标题（如 晚饭火锅）",
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextField(
-                        state = amountState,
-                        label = "总金额（元）",
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (memberNames.isNotEmpty()) {
-                    HorizontalDivider()
-                    OverlayDropdownPreference(
-                        title = "付款人",
-                        items = memberNames,
-                        selectedIndex = payerIndex.coerceIn(0, memberNames.lastIndex),
-                        onSelectedIndexChange = { payerIndex = it },
-                    )
-                }
-                HorizontalDivider()
-                FlowRow(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    expenseCats.take(8).forEach { cat ->
-                        TallyTagChip(
-                            text = cat,
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                        )
-                    }
-                }
-            }
-            Button(
-                onClick = {
-                    val cents = AaSplitCalculator.parseYuanToCents(amountState.text.toString().trim())
-                    if (cents == null || cents <= 0L) {
-                        notify("请输入有效的消费金额")
-                        return@Button
-                    }
-                    val payer = members.getOrNull(payerIndex)
-                    if (payer == null) {
-                        notify("请先添加成员")
-                        return@Button
-                    }
-                    val shares = AaSplitCalculator.splitEqual(cents, members.map { it.memberId })
-                    val now = System.currentTimeMillis()
-                    val expense = SplitExpenseEntity(
-                        ledgerId,
-                        cents,
-                        titleState.text.toString().trim().ifEmpty { selectedCategory },
-                        selectedCategory,
-                        "",
-                        payer.memberId,
-                        SplitExpenseEntity.MODE_EQUAL,
-                        AaSplitCalculator.serializeShares(shares),
-                        now,
-                    )
-                    viewModel.upsertAaExpense(expense)
-                    notify("已记录 AA 消费")
-                    showAddExpense = false
-                },
-                colors = primaryButtonColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-            ) {
-                Text("保存", style = MiuixTheme.textStyles.button)
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-
-    TallyConfirmDialog(
-        show = deletingExpense != null,
-        title = "删除 AA 记录",
-        summary = "确认删除这笔 AA 消费吗？",
-        confirmText = "删除",
-        destructive = true,
-        onDismiss = { deletingExpense = null },
-        onConfirm = {
-            deletingExpense?.let {
-                viewModel.softDeleteAaExpense(it.expenseId)
-                notify("已删除 AA 记录")
-            }
-        },
-    )
 }
 
 @Composable

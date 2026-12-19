@@ -4,12 +4,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.AssetAccount
@@ -79,11 +87,12 @@ fun AssetsPage(
 
     val included = remember(assets) { assets.filter { it.isIncludedInTotal } }
     val totalAssets = remember(included) {
-        included.filter { it.type == 0 || it.type == 2 || it.type == 3 }.sumOf { it.amount }
+        included.filter { it.type == 0 || it.type == 2 || it.type == 3 }.sumOf { it.amount } +
+            included.filter { it.type == 1 && it.amount < 0.0 }.sumOf { -it.amount }
     }
     val totalDebt = remember(included) {
-        included.filter { it.type == 1 }.sumOf { kotlin.math.abs(it.amount) } +
-            included.filter { it.type == 4 }.sumOf { it.remainingAmount }
+        included.filter { it.type == 1 && it.amount > 0.0 }.sumOf { it.amount } +
+            included.filter { it.type == 4 }.sumOf { it.remainingAmount.coerceAtLeast(0.0) }
     }
     val netWorth = totalAssets - totalDebt
 
@@ -103,6 +112,12 @@ fun AssetsPage(
     CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = if (bottomClearance > 0.dp) {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        } else {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        },
         topBar = {
             TallyTopAppBar(
                 title = "资产",
@@ -131,7 +146,7 @@ fun AssetsPage(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
-                .layerBackdrop(pageBackdrop)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -191,9 +206,10 @@ fun AssetsPage(
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             TallyTagChip(
                                 text = "新增账户",
@@ -334,11 +350,11 @@ fun AssetsPage(
                         else -> progressAccent()
                     }
                     Card(
+                        onClick = { onEditBigItem(item) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp)
-                            .clickable { onEditBigItem(item) },
+                            .padding(bottom = 12.dp),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(
@@ -436,6 +452,9 @@ private fun AccountRowItem(
                     text = account.name ?: "未命名账户",
                     style = MiuixTheme.textStyles.headline2,
                     color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (!account.isIncludedInTotal) {
                     Spacer(Modifier.width(6.dp))

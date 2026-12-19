@@ -7,10 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,7 +37,10 @@ import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.combineScrollPadding
 import com.example.budgetapp.ui.components.formatCompactMoney
+import com.example.budgetapp.ui.components.formatDateTime
 import com.example.budgetapp.ui.components.formatMoney
+import com.example.budgetapp.ui.components.isCountableExpense
+import com.example.budgetapp.ui.components.txDisplayRemark
 import com.example.budgetapp.ui.components.txYearMonth
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.FinanceColors
@@ -98,15 +107,15 @@ fun BudgetPage(
     }
     val monthExpenses = remember(transactions, currentMonth) {
         transactions.filter {
-            it.isSettled && it.type == 0 && !it.excludeFromBudget && txYearMonth(it) == currentMonth
+            it.isCountableExpense() && !it.excludeFromBudget && txYearMonth(it) == currentMonth
         }
     }
     val spent = remember(monthExpenses) { monthExpenses.sumOf { it.effectiveAmount } }
     val remaining = totalBudget - spent
     val remainingDays = (currentMonth.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
 
-    val categoryBreakdown = remember(detailedEnabled, prefs, monthExpenses, budgetRevision) {
-        if (!detailedEnabled) {
+    val categoryBreakdown = remember(detailedEnabled, totalBudget, prefs, monthExpenses, budgetRevision) {
+        if (!detailedEnabled || totalBudget <= 0.0) {
             emptyList()
         } else {
             val spentByCat = monthExpenses.groupBy { it.category ?: "其他" }
@@ -125,6 +134,12 @@ fun BudgetPage(
     CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = if (bottomClearance > 0.dp) {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+        } else {
+            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        },
         topBar = {
             TallyTopAppBar(
                 title = "预算",
@@ -154,7 +169,7 @@ fun BudgetPage(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBackground)
-                .layerBackdrop(pageBackdrop)
+                .then(if (effectiveBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -321,6 +336,15 @@ fun BudgetPage(
                                         style = MiuixTheme.textStyles.headline2,
                                         color = MiuixTheme.colorScheme.onSurface,
                                     )
+                                    val meta = txDisplayRemark(tx).let { r ->
+                                        if (r.isNotBlank()) "${formatDateTime(tx.date)} · $r" else formatDateTime(tx.date)
+                                    }
+                                    Text(
+                                        text = meta,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                    )
                                     Text(
                                         text = "待核销 ${formatMoney(tx.remainingReimbursableAmount, tx.currencySymbol ?: "¥")}",
                                         style = MiuixTheme.textStyles.footnote1,
@@ -395,11 +419,11 @@ fun BudgetPage(
                     } else 0f
                     val pct = (ratio * 100f).roundToInt()
                     Card(
+                        onClick = { onEditGoal(goal) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp)
-                            .clickable { onEditGoal(goal) },
+                            .padding(bottom = 12.dp),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(
@@ -439,7 +463,7 @@ fun BudgetPage(
                                 Text(
                                     text = "$pct%",
                                     style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.SemiBold),
-                                    color = progressAccent(),
+                                    color = if (goal.isFinished) FinanceColors.income else progressAccent(),
                                 )
                             }
                         }
