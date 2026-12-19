@@ -23,10 +23,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.tween
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
 /** Miuix 官方规范：宽屏窗口判定（宽度 >= 840dp，或宽度 >= 600dp 且高宽比 < 1.2）。 */
 @Composable
@@ -64,11 +62,12 @@ fun combineScrollPadding(
 }
 
 /**
- * 对等页面共享选择协调器（带意图锁 Intent Lock）。
+ * 对等页面共享选择协调器（Miuix 官方 springAnimateToPage + Intent Lock）。
  * - 点击切换时同步更新 selectedIndex 并加锁，避免指示器回弹（0 -> 1 -> 0）。
+ * - 所有 Tab 点击均通过 Miuix springAnimateToPage 平滑横向滑动（使用 PagerNavigationSpringSpec），
+ *   跨多个 Tab 时页面会依次快速掠过中间页面。
  * - 解锁状态下仅从 pagerState.currentPage 同步，绝不读取预测性 targetPage。
- * - 2 页使用 300ms EaseInOut 平滑过渡；3+ 页直接切换。
- * - 用户手动滑动接管时立即取消旧任务并释放锁。
+ * - 用户手动滑动接管时立即取消旧任务并释放锁，高亮跟随 currentPage 更新。
  */
 @Stable
 class SelectionCoordinator(
@@ -93,18 +92,14 @@ class SelectionCoordinator(
         isNavigating = true
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                if (count == 2) {
-                    pagerState.animateScrollToPage(
-                        page = clamped,
-                        animationSpec = tween(durationMillis = 300, easing = EaseInOut),
-                    )
-                } else {
-                    pagerState.scrollToPage(clamped)
-                }
+                pagerState.springAnimateToPage(clamped)
             } finally {
                 if (token == generation) {
                     isNavigating = false
-                    selectedIndex = pagerState.currentPage.coerceIn(0, pageCountProvider().coerceAtLeast(1) - 1)
+                    val countNow = pageCountProvider()
+                    if (countNow > 0) {
+                        selectedIndex = pagerState.currentPage.coerceIn(0, countNow - 1)
+                    }
                     activeJob = null
                 }
             }

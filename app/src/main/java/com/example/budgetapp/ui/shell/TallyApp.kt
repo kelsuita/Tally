@@ -162,6 +162,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 
 private const val TAB_RECORD = "record"
@@ -587,7 +588,10 @@ private fun TallyShell(
     val pendingReimburse by viewModel.pendingReimburseTransactionsLive.observeAsStateCompat(emptyList())
 
     val crossAxis = appearance.pagerInterceptionMode == 1
-    val flingBehavior = PagerDefaults.flingBehavior(state = pagerState)
+    val flingBehavior = PagerDefaults.flingBehavior(
+        state = pagerState,
+        snapAnimationSpec = PagerNavigationSpringSpec,
+    )
     val railState = rememberGlassNavigationRailState(initialExpanded = true)
 
     CompositionLocalProvider(
