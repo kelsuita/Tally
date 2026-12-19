@@ -101,7 +101,7 @@
         </service>
 
         <service
-            android:name="com.example.budgetapp.ui.appearance.FontDownloadService"
+            android:name="com.kelsuita.tally.ui.appearance.FontDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
@@ -195,7 +195,7 @@
             android:name=".service.DailyInterestService"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.example.budgetapp.action.DAILY_INTEREST" />
+                <action android:name="com.kelsuita.tally.action.DAILY_INTEREST" />
             </intent-filter>
         </receiver>
 
@@ -203,9 +203,9 @@
             android:name=".xiaoai.XiaoAiBillReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.example.budgetapp.ACTION_XIAOAI_BILL_BASIC" />
-                <action android:name="com.example.budgetapp.ACTION_XIAOAI_BILL_DETAIL" />
-                <action android:name="com.example.budgetapp.ACTION_XIAOAI_SCREENSHOT_FALLBACK" />
+                <action android:name="com.kelsuita.tally.ACTION_XIAOAI_BILL_BASIC" />
+                <action android:name="com.kelsuita.tally.ACTION_XIAOAI_BILL_DETAIL" />
+                <action android:name="com.kelsuita.tally.ACTION_XIAOAI_SCREENSHOT_FALLBACK" />
             </intent-filter>
         </receiver>
 

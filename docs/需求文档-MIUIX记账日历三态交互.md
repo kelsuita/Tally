@@ -83,4 +83,4 @@
 
 - 原始需求稿《Tally（MIUIX 主题）记账模块三段式日历重构方案》及后续评审意见。
 - 用户提供的小米日历视频和 `com.android.calendar` 真机对照。相同起点的对照中，约 190 像素、95 毫秒的短滑回到拉伸态，约 1870 像素、2 秒的长拖经过普通月态后进入周态。这两次操作用于对照手感，具体距离仅对应当时的设备和页面。
-- 现有 柏芸记账 记账页、月历适配器及区间账单查询。[RecordFragment.java](../app/src/main/java/com/example/budgetapp/ui/RecordFragment.java) · [CalendarMonthPagerAdapter.java](../app/src/main/java/com/example/budgetapp/ui/CalendarMonthPagerAdapter.java) · [FinanceViewModel.java](../app/src/main/java/com/example/budgetapp/viewmodel/FinanceViewModel.java)
+- 现有 柏芸记账 记账页、月历适配器及区间账单查询。[RecordFragment.java](../app/src/main/java/com/kelsuita/tally/ui/RecordFragment.java) · [CalendarMonthPagerAdapter.java](../app/src/main/java/com/kelsuita/tally/ui/CalendarMonthPagerAdapter.java) · [FinanceViewModel.java](../app/src/main/java/com/kelsuita/tally/viewmodel/FinanceViewModel.java)

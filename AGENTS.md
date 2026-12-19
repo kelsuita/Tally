@@ -47,7 +47,7 @@
 ## 项目结构
 
 ```
-app/app/src/main/java/com/example/budgetapp/
+app/app/src/main/java/com/kelsuita/tally/
 ├── database/           # 数据库实体和 DAO
 │   ├── AppDatabase.java
 │   ├── Transaction.java
@@ -130,7 +130,7 @@ app/app/src/main/java/com/example/budgetapp/
 #### 实现细节
 ```java
 // 在所有数据变更操作后调用
-com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(context);
+com.kelsuita.tally.BackupManager.triggerAutoUploadIfEnabled(context);
 ```
 
 该方法会：

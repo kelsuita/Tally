@@ -25,7 +25,7 @@ val defaultAaSyncHost = (aaSyncLocalProps.getProperty("AA_SYNC_HOST") ?: "")
     .replace("\"", "\\\"")
 
 android {
-    namespace = "com.example.budgetapp"
+    namespace = "com.kelsuita.tally"
     compileSdk = 37
     compileSdkMinor = 2
 

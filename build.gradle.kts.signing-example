@@ -16,11 +16,11 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.budgetapp"
+    namespace = "com.kelsuita.tally"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.budgetapp"
+        applicationId = "com.kelsuita.tally"
         minSdk = 26
         targetSdk = 36
         versionCode = 74

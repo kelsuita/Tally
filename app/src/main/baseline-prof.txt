@@ -2,36 +2,36 @@
 # Pre-compiles hot startup, Miuix Compose, Room DB, and RecyclerView rendering paths into AOT native code.
 
 # Application & Main Navigation
-Lcom/example/budgetapp/MyApplication;
-Lcom/example/budgetapp/MainActivity;
-Lcom/example/budgetapp/MainActivity$*;
+Lcom/kelsuita/tally/MyApplication;
+Lcom/kelsuita/tally/MainActivity;
+Lcom/kelsuita/tally/MainActivity$*;
 
 # Core Database & ViewModel
-Lcom/example/budgetapp/database/AppDatabase;
-Lcom/example/budgetapp/database/AppDatabase_Impl;
-Lcom/example/budgetapp/database/Transaction;
-Lcom/example/budgetapp/database/TransactionDao_Impl;
-Lcom/example/budgetapp/database/AssetAccount;
-Lcom/example/budgetapp/database/AssetAccountDao_Impl;
-Lcom/example/budgetapp/viewmodel/FinanceViewModel;
+Lcom/kelsuita/tally/database/AppDatabase;
+Lcom/kelsuita/tally/database/AppDatabase_Impl;
+Lcom/kelsuita/tally/database/Transaction;
+Lcom/kelsuita/tally/database/TransactionDao_Impl;
+Lcom/kelsuita/tally/database/AssetAccount;
+Lcom/kelsuita/tally/database/AssetAccountDao_Impl;
+Lcom/kelsuita/tally/viewmodel/FinanceViewModel;
 
 # Main Fragments & Adapters
-Lcom/example/budgetapp/ui/RecordFragment;
-Lcom/example/budgetapp/ui/CalendarAdapter;
-Lcom/example/budgetapp/ui/BillSliderAdapter;
-Lcom/example/budgetapp/ui/BudgetFragment;
-Lcom/example/budgetapp/ui/AssetsFragment;
-Lcom/example/budgetapp/ui/DetailsFragment;
-Lcom/example/budgetapp/ui/DetailsAdapter;
-Lcom/example/budgetapp/ui/StatsFragment;
+Lcom/kelsuita/tally/ui/RecordFragment;
+Lcom/kelsuita/tally/ui/CalendarAdapter;
+Lcom/kelsuita/tally/ui/BillSliderAdapter;
+Lcom/kelsuita/tally/ui/BudgetFragment;
+Lcom/kelsuita/tally/ui/AssetsFragment;
+Lcom/kelsuita/tally/ui/DetailsFragment;
+Lcom/kelsuita/tally/ui/DetailsAdapter;
+Lcom/kelsuita/tally/ui/StatsFragment;
 
 # Miuix Theme, Glass & Floating Nav Bar
-Lcom/example/budgetapp/miuix/BudgetMiuixThemeKt;
-Lcom/example/budgetapp/miuix/MiuixViewStyler;
-Lcom/example/budgetapp/miuix/MiuixWallpaperGlass;
-Lcom/example/budgetapp/miuix/MiuixFloatingNavBar;
-Lcom/example/budgetapp/miuix/MiuixFloatingNavBarKt;
-Lcom/example/budgetapp/miuix/MiuixAdaptiveScaffoldKt;
-Lcom/example/budgetapp/miuix/MiuixHazeScrollHost;
-Lcom/example/budgetapp/util/ThemeConfig;
-Lcom/example/budgetapp/util/HapticUtils;
+Lcom/kelsuita/tally/miuix/BudgetMiuixThemeKt;
+Lcom/kelsuita/tally/miuix/MiuixViewStyler;
+Lcom/kelsuita/tally/miuix/MiuixWallpaperGlass;
+Lcom/kelsuita/tally/miuix/MiuixFloatingNavBar;
+Lcom/kelsuita/tally/miuix/MiuixFloatingNavBarKt;
+Lcom/kelsuita/tally/miuix/MiuixAdaptiveScaffoldKt;
+Lcom/kelsuita/tally/miuix/MiuixHazeScrollHost;
+Lcom/kelsuita/tally/util/ThemeConfig;
+Lcom/kelsuita/tally/util/HapticUtils;

@@ -121,7 +121,7 @@ budgetapp/
 ├── app/                                      # Android 客户端主模块 (compileSdk 36 / minSdk 26)
 │   └── src/main/
 │       ├── assets/                           # 本地离线向量模型与词表 (bge-small-zh-v1.5)
-│       ├── java/com/example/budgetapp/
+│       ├── java/com/kelsuita/tally/
 │       │   ├── aa/                           # AA 分账计算、AES-256-GCM 加密、同步引擎与快捷接管
 │       │   ├── database/                     # Room 数据库实体、DAO 与多版本迁移
 │       │   ├── miuix/                        # Miuix Compose 主题、实时毛玻璃引擎、三态日历与全套页面

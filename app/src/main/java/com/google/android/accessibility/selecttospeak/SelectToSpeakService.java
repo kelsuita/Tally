@@ -41,18 +41,18 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.example.budgetapp.MainActivity;
-import com.example.budgetapp.R;
-import com.example.budgetapp.database.AppDatabase;
-import com.example.budgetapp.database.AssetAccount;
-import com.example.budgetapp.database.Transaction;
-import com.example.budgetapp.database.TransactionDao;
-import com.example.budgetapp.ui.CategoryAdapter;
-import com.example.budgetapp.ui.PhotoActionActivity;
-import com.example.budgetapp.util.AssistantConfig;
-import com.example.budgetapp.util.AutoAssetManager;
-import com.example.budgetapp.util.CategoryManager;
-import com.example.budgetapp.util.KeywordManager;
+import com.kelsuita.tally.MainActivity;
+import com.kelsuita.tally.R;
+import com.kelsuita.tally.database.AppDatabase;
+import com.kelsuita.tally.database.AssetAccount;
+import com.kelsuita.tally.database.Transaction;
+import com.kelsuita.tally.database.TransactionDao;
+import com.kelsuita.tally.ui.CategoryAdapter;
+import com.kelsuita.tally.ui.PhotoActionActivity;
+import com.kelsuita.tally.util.AssistantConfig;
+import com.kelsuita.tally.util.AutoAssetManager;
+import com.kelsuita.tally.util.CategoryManager;
+import com.kelsuita.tally.util.KeywordManager;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 
@@ -90,7 +90,7 @@ public class SelectToSpeakService extends AccessibilityService {
     // 【向量分类】本次弹窗的预测结果与样本来源，用于判断用户是否修正、决定学习权重
     private String pendingSuggestedCat = null;
     private String pendingSuggestedSub = null;
-    private int pendingLearnSource = com.example.budgetapp.database.CategoryVector.SOURCE_A11Y_WEAK;
+    private int pendingLearnSource = com.kelsuita.tally.database.CategoryVector.SOURCE_A11Y_WEAK;
 
     private List<AssetAccount> loadedAssets = new ArrayList<>();
 
@@ -123,7 +123,7 @@ public class SelectToSpeakService extends AccessibilityService {
             pendingScanFirstEventMs = 0L;
             try {
                 boolean assistantEnabled = (config == null || config.isEnabled());
-                boolean logCaptureEnabled = com.example.budgetapp.util.AutoTrackLogManager.isLogEnabled(SelectToSpeakService.this);
+                boolean logCaptureEnabled = com.kelsuita.tally.util.AutoTrackLogManager.isLogEnabled(SelectToSpeakService.this);
                 if (!assistantEnabled && !logCaptureEnabled) return;
 
                 AccessibilityNodeInfo rootNode = getRootInActiveWindow();
@@ -138,27 +138,27 @@ public class SelectToSpeakService extends AccessibilityService {
                 boolean hasRuleForPkg = assistantEnabled
                         && packageName != null && !packageName.isEmpty()
                         && !packageName.equals(getPackageName())
-                        && com.example.budgetapp.a11y.A11yRuleRepository.isRuleEngineEnabled(SelectToSpeakService.this)
-                        && com.example.budgetapp.a11y.A11yRuleRepository.hasEnabledRuleForPackage(SelectToSpeakService.this, packageName);
+                        && com.kelsuita.tally.a11y.A11yRuleRepository.isRuleEngineEnabled(SelectToSpeakService.this)
+                        && com.kelsuita.tally.a11y.A11yRuleRepository.hasEnabledRuleForPackage(SelectToSpeakService.this, packageName);
 
-                com.example.budgetapp.a11y.A11yNodeSnapshot snapshot = null;
+                com.kelsuita.tally.a11y.A11yNodeSnapshot snapshot = null;
                 if (isLogCaptureOn || hasRuleForPkg) {
                     String readableApp = getAppNameReadable(packageName);
-                    snapshot = com.example.budgetapp.a11y.A11yRuleEngine.captureSnapshot(
+                    snapshot = com.kelsuita.tally.a11y.A11yRuleEngine.captureSnapshot(
                             rootNode, packageName, readableApp, currentActivityName);
                 }
 
                 if (isLogCaptureOn && snapshot != null) {
-                    com.example.budgetapp.util.AutoTrackLogManager.loadLogsIfNeeded(SelectToSpeakService.this);
-                    com.example.budgetapp.a11y.A11ySnapshotStore.saveSnapshot(SelectToSpeakService.this, snapshot);
+                    com.kelsuita.tally.util.AutoTrackLogManager.loadLogsIfNeeded(SelectToSpeakService.this);
+                    com.kelsuita.tally.a11y.A11ySnapshotStore.saveSnapshot(SelectToSpeakService.this, snapshot);
                     String actTag = (currentActivityName != null && !currentActivityName.isEmpty())
                             ? " (" + currentActivityName + ")" : "";
-                    com.example.budgetapp.util.AutoTrackLogManager.addLog(
+                    com.kelsuita.tally.util.AutoTrackLogManager.addLog(
                             packageName,
                             "►►► 捕获到 [" + snapshot.getAppName() + "]" + actTag + " 节点快照 · " + snapshot.getNodes().size() + " 个节点 ◄◄◄"
                     );
                     printNodeToManager(rootNode, 0, packageName);
-                    com.example.budgetapp.util.AutoTrackLogManager.saveLogsToDisk(SelectToSpeakService.this);
+                    com.kelsuita.tally.util.AutoTrackLogManager.saveLogsToDisk(SelectToSpeakService.this);
                 }
 
                 // 若用户仅开启了“无障碍文本抓取”排查节点而未开启记账助手总开关，抓完节点后直接返回
@@ -167,11 +167,11 @@ public class SelectToSpeakService extends AccessibilityService {
                 // ======= 1. 用户自定义无障碍规则优先匹配 =======
                 if (hasRuleForPkg && snapshot != null) {
                     try {
-                        java.util.List<com.example.budgetapp.a11y.A11yRule> allRules =
-                                com.example.budgetapp.a11y.A11yRuleRepository.loadRules(SelectToSpeakService.this);
-                        java.util.List<com.example.budgetapp.a11y.A11yRule> prioritizedRules = new java.util.ArrayList<>();
-                        boolean legacyOn = com.example.budgetapp.a11y.A11yRuleRepository.isLegacyFallbackEnabled(SelectToSpeakService.this);
-                        for (com.example.budgetapp.a11y.A11yRule r : allRules) {
+                        java.util.List<com.kelsuita.tally.a11y.A11yRule> allRules =
+                                com.kelsuita.tally.a11y.A11yRuleRepository.loadRules(SelectToSpeakService.this);
+                        java.util.List<com.kelsuita.tally.a11y.A11yRule> prioritizedRules = new java.util.ArrayList<>();
+                        boolean legacyOn = com.kelsuita.tally.a11y.A11yRuleRepository.isLegacyFallbackEnabled(SelectToSpeakService.this);
+                        for (com.kelsuita.tally.a11y.A11yRule r : allRules) {
                             // 当内置兜底引擎开启时，原有 9 个已硬编码应用的默认模板不抢占原有精细解析器；
                             // 用户自定义（或编辑过）的规则以及关闭内置兜底时，全部按规则集优先级执行。
                             boolean isLegacyHandledPkg = TARGET_PACKAGES.contains(r.getPackageName())
@@ -182,8 +182,8 @@ public class SelectToSpeakService extends AccessibilityService {
                             prioritizedRules.add(r);
                         }
                         final long nowMs = System.currentTimeMillis();
-                        com.example.budgetapp.a11y.A11yRuleEngine.MatchResult ruleMatch =
-                                com.example.budgetapp.a11y.A11yRuleEngine.matchAndExtract(
+                        com.kelsuita.tally.a11y.A11yRuleEngine.MatchResult ruleMatch =
+                                com.kelsuita.tally.a11y.A11yRuleEngine.matchAndExtract(
                                         snapshot,
                                         prioritizedRules,
                                         (r, amt) -> {
@@ -198,7 +198,7 @@ public class SelectToSpeakService extends AccessibilityService {
                             }
                             // 2) 5 分钟同页面全屏文本指纹防重复弹窗（不同页面同金额新消费不误杀）
                             StringBuilder pageTextSb = new StringBuilder();
-                            for (com.example.budgetapp.a11y.CapturedNode n : snapshot.getNodes()) {
+                            for (com.kelsuita.tally.a11y.CapturedNode n : snapshot.getNodes()) {
                                 String dt = n.getDisplayText();
                                 if (!dt.isEmpty()) {
                                     pageTextSb.append(dt).append('|');
@@ -228,9 +228,9 @@ public class SelectToSpeakService extends AccessibilityService {
                             SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
                             String defaultSym = prefs.getString("default_currency_symbol", "¥");
 
-                            com.example.budgetapp.util.AutoTrackLogManager.addAppLog(
-                                    com.example.budgetapp.util.AutoTrackLogManager.LEVEL_INFO,
-                                    com.example.budgetapp.util.AutoTrackLogManager.MODULE_A11Y,
+                            com.kelsuita.tally.util.AutoTrackLogManager.addAppLog(
+                                    com.kelsuita.tally.util.AutoTrackLogManager.LEVEL_INFO,
+                                    com.kelsuita.tally.util.AutoTrackLogManager.MODULE_A11Y,
                                     "A11yRuleEngine",
                                     String.format(Locale.CHINA, "[规则命中] %s | %s %.2f | 备注=%s | 资产=%s",
                                             ruleMatch.getRule().getName(),
@@ -240,7 +240,7 @@ public class SelectToSpeakService extends AccessibilityService {
                                             ruleMatch.getAssetText())
                             );
 
-                            if (ruleMatch.getRule().getTriggerMode() == com.example.budgetapp.a11y.A11yRule.TRIGGER_FORCE_SILENT) {
+                            if (ruleMatch.getRule().getTriggerMode() == com.kelsuita.tally.a11y.A11yRule.TRIGGER_FORCE_SILENT) {
                                 int finalAsset = matchedAssetId > 0 ? matchedAssetId : 0;
                                 saveToDatabase(ruleMatch.getAmount(), ruleMatch.getTxType(), cat, "",
                                         noteText, ruleMatch.getRemark(), finalAsset, defaultSym, "", ruleMatch.getTimeMillis());
@@ -256,7 +256,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 }
 
                 // 若用户关闭了旧版内置微信/支付宝硬编码兜底，直接结束
-                if (!com.example.budgetapp.a11y.A11yRuleRepository.isLegacyFallbackEnabled(SelectToSpeakService.this)) {
+                if (!com.kelsuita.tally.a11y.A11yRuleRepository.isLegacyFallbackEnabled(SelectToSpeakService.this)) {
                     return;
                 }
                 // =====================================
@@ -405,7 +405,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 logMsg.append(" | ID: ").append(shortId);
             }
 
-            com.example.budgetapp.util.AutoTrackLogManager.addLog(packageName, logMsg.toString());
+            com.kelsuita.tally.util.AutoTrackLogManager.addLog(packageName, logMsg.toString());
         }
 
         int count = node.getChildCount();
@@ -448,7 +448,7 @@ public class SelectToSpeakService extends AccessibilityService {
         boolean isLogEnabled = false;
         try {
             // 读取是否开启了“任意应用节点抓取”
-            isLogEnabled = com.example.budgetapp.util.AutoTrackLogManager.isLogEnabled(this);
+            isLogEnabled = com.kelsuita.tally.util.AutoTrackLogManager.isLogEnabled(this);
         } catch (Exception e) {
             // 忽略读取异常
         }
@@ -469,8 +469,8 @@ public class SelectToSpeakService extends AccessibilityService {
 
         // 🌟 3. 如果【没有开启】日志功能，则执行包名白名单 + 已启用自定义规则包名放行
         if (!isLogEnabled) {
-            boolean hasCustomRule = com.example.budgetapp.a11y.A11yRuleRepository.isRuleEngineEnabled(this)
-                    && com.example.budgetapp.a11y.A11yRuleRepository.hasEnabledRuleForPackage(this, packageName);
+            boolean hasCustomRule = com.kelsuita.tally.a11y.A11yRuleRepository.isRuleEngineEnabled(this)
+                    && com.kelsuita.tally.a11y.A11yRuleRepository.hasEnabledRuleForPackage(this, packageName);
             boolean isTargetApp = hasCustomRule || TARGET_PACKAGES.contains(packageName) || packageName.contains("meituan");
             if (!isTargetApp) {
                 return; // 既不在白名单，也没配置规则，也没开日志，直接抛弃事件！
@@ -567,7 +567,7 @@ public class SelectToSpeakService extends AccessibilityService {
                     if (val > 0 && val < 200000 && !(val >= 2020 && val <= 2035 && val % 1 == 0)) {
                         String validSymbol = null;
                         if (capturedSymbol != null) {
-                            for (String s : com.example.budgetapp.util.CurrencyUtils.CURRENCY_SYMBOLS) {
+                            for (String s : com.kelsuita.tally.util.CurrencyUtils.CURRENCY_SYMBOLS) {
                                 if (capturedSymbol.trim().contains(s)) {
                                     validSymbol = s;
                                     break;
@@ -656,7 +656,7 @@ public class SelectToSpeakService extends AccessibilityService {
                             String validSymbol = null;
                             if (capturedSymbol != null) {
                                 // 遍历工具类中的货币符号列表进行匹配
-                                for (String s : com.example.budgetapp.util.CurrencyUtils.CURRENCY_SYMBOLS) {
+                                for (String s : com.kelsuita.tally.util.CurrencyUtils.CURRENCY_SYMBOLS) {
                                     if (capturedSymbol.trim().contains(s)) {
                                         validSymbol = s;
                                         break;
@@ -706,7 +706,7 @@ public class SelectToSpeakService extends AccessibilityService {
     private void showConfirmWindow(double amount, int type, String category, String note, int matchedAssetId, String initialSymbol, long transactionTime) {
         if (isWindowShowing) return;
 
-        if (!com.example.budgetapp.vector.VectorConfig.isEnabled(this)) {
+        if (!com.kelsuita.tally.vector.VectorConfig.isEnabled(this)) {
             Log.d("AutoTrackService", "vector skip: disabled -> fallback " + category);
             showConfirmWindowInternal(amount, type, category, null, note, matchedAssetId, initialSymbol, transactionTime);
             return;
@@ -714,18 +714,18 @@ public class SelectToSpeakService extends AccessibilityService {
 
         final String predictText = note;
         final String fallbackCategory = category;
-        com.example.budgetapp.vector.BgeEmbedder.get(this).executor().execute(() -> {
-            com.example.budgetapp.vector.CategoryPredictor.Prediction p = null;
+        com.kelsuita.tally.vector.BgeEmbedder.get(this).executor().execute(() -> {
+            com.kelsuita.tally.vector.CategoryPredictor.Prediction p = null;
             try {
-                p = com.example.budgetapp.vector.CategoryPredictor.predict(this, predictText, type);
+                p = com.kelsuita.tally.vector.CategoryPredictor.predict(this, predictText, type);
             } catch (Throwable e) {
                 Log.w("AutoTrackService", "vector predict failed", e);
             }
             Log.i("AutoTrackService", "vector predict text=[" + predictText + "] fallback=" + fallbackCategory
-                    + " ready=" + com.example.budgetapp.vector.BgeEmbedder.get(this).isReady()
-                    + " samples=" + com.example.budgetapp.vector.CategoryVectorStore.get(this).cachedSize(type)
+                    + " ready=" + com.kelsuita.tally.vector.BgeEmbedder.get(this).isReady()
+                    + " samples=" + com.kelsuita.tally.vector.CategoryVectorStore.get(this).cachedSize(type)
                     + " result=" + (p == null ? "null" : p.toString()));
-            final com.example.budgetapp.vector.CategoryPredictor.Prediction fp = p;
+            final com.kelsuita.tally.vector.CategoryPredictor.Prediction fp = p;
             handler.post(() -> {
                 String cat = (fp != null && fp.category != null) ? fp.category : fallbackCategory;
                 String sub = (fp != null) ? fp.subCategory : null;
@@ -741,7 +741,7 @@ public class SelectToSpeakService extends AccessibilityService {
         // 预测值（或兜底值）记下来，保存时用于判断用户是否修正过
         pendingSuggestedCat = category;
         pendingSuggestedSub = subCategory;
-        pendingLearnSource = com.example.budgetapp.database.CategoryVector.SOURCE_A11Y_WEAK;
+        pendingLearnSource = com.kelsuita.tally.database.CategoryVector.SOURCE_A11Y_WEAK;
 
         selectedSubCategory = subCategory;
 
@@ -753,7 +753,7 @@ public class SelectToSpeakService extends AccessibilityService {
         if (!Settings.canDrawOverlays(this)) {
             int finalAssetId = (matchedAssetId > 0) ? matchedAssetId : 0;
             // 后台直存没有用户确认，只能作为弱样本（权重 0.5）
-            pendingLearnSource = com.example.budgetapp.database.CategoryVector.SOURCE_BACKGROUND;
+            pendingLearnSource = com.kelsuita.tally.database.CategoryVector.SOURCE_BACKGROUND;
             pendingSuggestedCat = null;
             pendingSuggestedSub = null;
             saveToDatabase(amount, type, category, subCategory, note + " (后台)", "", finalAssetId, initialSymbol, "", transactionTime);
@@ -771,7 +771,7 @@ public class SelectToSpeakService extends AccessibilityService {
             params.height = WindowManager.LayoutParams.MATCH_PARENT;
             params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_DIM_BEHIND;
             params.dimAmount = 0.5f;
-            com.example.budgetapp.service.QuickOverlayShim.configureLayoutParams(this, params);
+            com.kelsuita.tally.service.QuickOverlayShim.configureLayoutParams(this, params);
 
             ContextThemeWrapper themeContext = new ContextThemeWrapper(this, R.style.Theme_BudgetApp);
             LayoutInflater inflater = LayoutInflater.from(themeContext);
@@ -800,10 +800,10 @@ public class SelectToSpeakService extends AccessibilityService {
             EditText etRemark = floatView.findViewById(R.id.et_window_remark);
             Spinner spAsset = floatView.findViewById(R.id.sp_asset);
             long initialAaTakeoverId = (type == 0)
-                    ? com.example.budgetapp.aa.AaQuickRecordHelper.getTakeoverLedgerId(getApplicationContext())
+                    ? com.kelsuita.tally.aa.AaQuickRecordHelper.getTakeoverLedgerId(getApplicationContext())
                     : 0L;
-            final com.example.budgetapp.util.LedgerSpinnerHelper.Binding ledgerBinding =
-                    com.example.budgetapp.util.LedgerSpinnerHelper.attachAboveAnchor(
+            final com.kelsuita.tally.util.LedgerSpinnerHelper.Binding ledgerBinding =
+                    com.kelsuita.tally.util.LedgerSpinnerHelper.attachAboveAnchor(
                             themeContext, getApplicationContext(), spAsset, false, initialAaTakeoverId
                     );
             Button btnSave = floatView.findViewById(R.id.btn_window_save);
@@ -856,7 +856,7 @@ public class SelectToSpeakService extends AccessibilityService {
 
             final long[] selectedTime = { transactionTime > 0L ? transactionTime : System.currentTimeMillis() };
             etAmount.setText(String.valueOf(amount));
-            String extractedRemark = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(note, "");
+            String extractedRemark = com.kelsuita.tally.util.ThemeConfig.extractEditableRemark(note, "");
             if (etRemark != null && extractedRemark != null && !extractedRemark.isEmpty()) {
                 etRemark.setText(extractedRemark);
             }
@@ -865,7 +865,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 btnCurrency.setVisibility(View.VISIBLE);
                 btnCurrency.setText(initialSymbol);
                 btnCurrency.setOnClickListener(v -> {
-                    com.example.budgetapp.util.CurrencyUtils.showCurrencyDialog(themeContext, btnCurrency, true);
+                    com.kelsuita.tally.util.CurrencyUtils.showCurrencyDialog(themeContext, btnCurrency, true);
                 });
             } else {
                 btnCurrency.setVisibility(View.GONE);
@@ -890,7 +890,7 @@ public class SelectToSpeakService extends AccessibilityService {
             List<String> incomeCategories = CategoryManager.getIncomeCategories(this);
 
             rvCategory.setLayoutManager(new GridLayoutManager(themeContext, 5));// 动态判断：如果是详细分类，则使用弹性流式布局；否则恢复 5 列网格布局
-            boolean isDetailed = com.example.budgetapp.util.CategoryManager.isDetailedCategoryEnabled(this);
+            boolean isDetailed = com.kelsuita.tally.util.CategoryManager.isDetailedCategoryEnabled(this);
             if (isDetailed) {
                 com.google.android.flexbox.FlexboxLayoutManager flexboxLayoutManager = new com.google.android.flexbox.FlexboxLayoutManager(themeContext);
                 flexboxLayoutManager.setFlexWrap(com.google.android.flexbox.FlexWrap.WRAP);
@@ -1001,9 +1001,9 @@ public class SelectToSpeakService extends AccessibilityService {
             if (config == null) config = new AssistantConfig(this);
             if (config.isAssetsEnabled()) {
                 spAsset.setVisibility(ledgerBinding.isSelectedAaLedger() ? View.GONE : View.VISIBLE);
-                com.example.budgetapp.util.AssetSpinnerAdapter adapter = new com.example.budgetapp.util.AssetSpinnerAdapter(themeContext);
+                com.kelsuita.tally.util.AssetSpinnerAdapter adapter = new com.kelsuita.tally.util.AssetSpinnerAdapter(themeContext);
                 spAsset.setAdapter(adapter);
-                com.example.budgetapp.util.AssetSpinnerAdapter.limitDropDownHeight(spAsset);
+                com.kelsuita.tally.util.AssetSpinnerAdapter.limitDropDownHeight(spAsset);
 
                 AppDatabase.databaseWriteExecutor.execute(() -> {
                     // 【修改】同时加载资产(0)和负债(1)
@@ -1042,7 +1042,7 @@ public class SelectToSpeakService extends AccessibilityService {
             btnSave.setOnClickListener(v -> {
                 try {
                     double finalAmountValue = Double.parseDouble(etAmount.getText().toString());
-                    String finalNoteText = com.example.budgetapp.service.QuickOverlayShim.formatNoteTimestamp(selectedTime[0]);
+                    String finalNoteText = com.kelsuita.tally.service.QuickOverlayShim.formatNoteTimestamp(selectedTime[0]);
                     String finalRemarkText = etRemark.getText().toString().trim();
 
                     int checkedId = rgType.getCheckedRadioButtonId();
@@ -1079,7 +1079,7 @@ public class SelectToSpeakService extends AccessibilityService {
                     boolean catChanged = pendingSuggestedCat != null && !pendingSuggestedCat.equals(finalCatName);
                     boolean subChanged = !equalsNullSafe(pendingSuggestedSub, selectedSubCategory);
                     if (catChanged || subChanged) {
-                        pendingLearnSource = com.example.budgetapp.database.CategoryVector.SOURCE_A11Y_STRONG;
+                        pendingLearnSource = com.kelsuita.tally.database.CategoryVector.SOURCE_A11Y_STRONG;
                     }
 
                     // 【核心】：带上对方资产信息
@@ -1093,7 +1093,7 @@ public class SelectToSpeakService extends AccessibilityService {
             });
 
             btnCancel.setOnClickListener(v -> closeWindow(windowManager, floatView));
-            com.example.budgetapp.service.QuickOverlayShim.attach(
+            com.kelsuita.tally.service.QuickOverlayShim.attach(
                     themeContext,
                     floatView,
                     true,
@@ -1348,11 +1348,11 @@ public class SelectToSpeakService extends AccessibilityService {
         AppDatabase.databaseWriteExecutor.execute(() -> {
             AppDatabase db = AppDatabase.getDatabase(getApplicationContext());
             if (ledgerId > 0L) {
-                com.example.budgetapp.database.LedgerEntity targetLedger = db.ledgerDao().getLedgerByIdSync(ledgerId);
+                com.kelsuita.tally.database.LedgerEntity targetLedger = db.ledgerDao().getLedgerByIdSync(ledgerId);
                 if (targetLedger != null && targetLedger.isAaMode()) {
                     if (type == 0) {
-                        com.example.budgetapp.aa.AaQuickRecordHelper.QuickAaInsertResult res =
-                                com.example.budgetapp.aa.AaQuickRecordHelper.insertQuickAaExpenseSync(
+                        com.kelsuita.tally.aa.AaQuickRecordHelper.QuickAaInsertResult res =
+                                com.kelsuita.tally.aa.AaQuickRecordHelper.insertQuickAaExpenseSync(
                                         getApplicationContext(),
                                         ledgerId,
                                         amount,
@@ -1390,28 +1390,28 @@ public class SelectToSpeakService extends AccessibilityService {
             t.excludeFromBudget = excludeFromBudget;
             t.ledgerId = ledgerId > 0L
                     ? ledgerId
-                    : com.example.budgetapp.util.LedgerManager.getDefaultLedgerIdSync(getApplicationContext());
+                    : com.kelsuita.tally.util.LedgerManager.getDefaultLedgerIdSync(getApplicationContext());
 
             // 跨通道防重复记账：若近期已有同类型同金额账单，智能合并字段并跳过重复写入与重复扣款
-            int mergedId = com.example.budgetapp.util.TransactionDedupEngine.tryMergeAutoDuplicateSync(
+            int mergedId = com.kelsuita.tally.util.TransactionDedupEngine.tryMergeAutoDuplicateSync(
                     getApplicationContext(), t, "无障碍自动记账");
             if (mergedId > 0) {
-                com.example.budgetapp.util.AutoTrackLogManager.addAppLog(
-                        com.example.budgetapp.util.AutoTrackLogManager.LEVEL_INFO,
-                        com.example.budgetapp.util.AutoTrackLogManager.MODULE_A11Y,
+                com.kelsuita.tally.util.AutoTrackLogManager.addAppLog(
+                        com.kelsuita.tally.util.AutoTrackLogManager.LEVEL_INFO,
+                        com.kelsuita.tally.util.AutoTrackLogManager.MODULE_A11Y,
                         "TransactionDedup",
                         String.format(Locale.CHINA, "[防重合并·无障碍] 命中已有账单 txId=%d ¥%.2f，已智能补全字段并跳过重复入账", mergedId, amount)
                 );
                 return;
             }
             dao.insert(t);
-            com.example.budgetapp.util.BookkeepingToastHelper.show(
+            com.kelsuita.tally.util.BookkeepingToastHelper.show(
                     getApplicationContext(), "无障碍自动记账", type, amount, category, subCategory,
                     (remark != null && !remark.isEmpty()) ? remark : note);
 
             // 【向量分类】保存即学习（FR-5.5）：异步入队，失败静默，不影响记账
             try {
-                com.example.budgetapp.vector.VectorLearningQueue.get(getApplicationContext())
+                com.kelsuita.tally.vector.VectorLearningQueue.get(getApplicationContext())
                         .enqueueSaved(note, type, category, subCategory, pendingLearnSource, t.id,
                                 pendingSuggestedCat, pendingSuggestedSub);
             } catch (Throwable e) {
@@ -1477,10 +1477,10 @@ public class SelectToSpeakService extends AccessibilityService {
             }
 
             // 👇👇👇 一键刷新所有桌面小组件 👇👇👇
-            com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(getApplicationContext());
+            com.kelsuita.tally.widget.WidgetUtils.updateAllWidgets(getApplicationContext());
             
             // 触发 WebDAV 自动同步
-            com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplicationContext());
+            com.kelsuita.tally.BackupManager.triggerAutoUploadIfEnabled(getApplicationContext());
 
         }); // 这里是 execute 的结尾大括号
     }
