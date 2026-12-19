@@ -83,9 +83,12 @@ import com.example.budgetapp.ui.pages.DetailsPage
 import com.example.budgetapp.ui.pages.RecordPage
 import com.example.budgetapp.ui.pages.StatsPage
 import com.example.budgetapp.ui.settings.AaLedgerScreen
+import com.example.budgetapp.ui.settings.A11yRuleManagerScreen
 import com.example.budgetapp.ui.settings.AboutScreen
 import com.example.budgetapp.ui.settings.AiSettingsScreen
 import com.example.budgetapp.ui.settings.AppearanceSettingsScreen
+import com.example.budgetapp.ui.settings.AssistantSettingsScreen
+import com.example.budgetapp.ui.settings.AutoAssetRulesScreen
 import com.example.budgetapp.ui.settings.AutomationSettingsScreen
 import com.example.budgetapp.ui.settings.BackupSyncScreen
 import com.example.budgetapp.ui.settings.CategorySettingsScreen
@@ -315,7 +318,19 @@ fun TallyApp(
                 )
             }
             entry<TallyRoute.AutomationSettings>(swipeDismiss = swipeDismiss) {
-                AutomationSettingsScreen(onBack = popRoute)
+                AutomationSettingsScreen(
+                    onBack = popRoute,
+                    onNavigate = pushRoute,
+                )
+            }
+            entry<TallyRoute.AssistantSettings>(swipeDismiss = swipeDismiss) {
+                AssistantSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.A11yRuleManager>(swipeDismiss = swipeDismiss) {
+                A11yRuleManagerScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.AutoAssetRules>(swipeDismiss = swipeDismiss) {
+                AutoAssetRulesScreen(onBack = popRoute)
             }
             entry<TallyRoute.AiChat>(swipeDismiss = swipeDismiss) { route ->
                 AiChatScreen(

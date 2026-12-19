@@ -28,13 +28,12 @@ import com.example.budgetapp.vector.BgeEmbedder
 import com.example.budgetapp.vector.VectorLearningQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.example.budgetapp.a11y.A11yRuleRepository
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
 import com.example.budgetapp.ui.components.TallyTagChip
+import com.example.budgetapp.ui.navigation.TallyRoute
 import com.example.budgetapp.ui.theme.FinanceColors
 import com.example.budgetapp.util.AssistantConfig
-import com.example.budgetapp.util.AutoAssetManager
 import com.example.budgetapp.util.AutoTrackLogManager
 import com.example.budgetapp.util.ShizukuManager
 import com.example.budgetapp.util.TransactionDedupEngine
@@ -59,6 +58,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun AutomationSettingsScreen(
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    onNavigate: (TallyRoute) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -70,9 +70,6 @@ fun AutomationSettingsScreen(
     val assistantConfig = remember { AssistantConfig(context) }
     var a11yRunning by remember { mutableStateOf(runCatching { ShizukuManager.isAccessibilityRunning(context) }.getOrDefault(false)) }
     var assistantEnabled by remember { mutableStateOf(assistantConfig.isEnabled) }
-    var ruleEngineEnabled by remember { mutableStateOf(A11yRuleRepository.isRuleEngineEnabled(context)) }
-    var legacyFallback by remember { mutableStateOf(A11yRuleRepository.isLegacyFallbackEnabled(context)) }
-    var autoAssetEnabled by remember { mutableStateOf(AutoAssetManager.isEnabled(context)) }
     var dedupEnabled by remember { mutableStateOf(TransactionDedupEngine.isDedupEnabled(context)) }
     var logEnabled by remember { mutableStateOf(AutoTrackLogManager.isLogEnabled(context)) }
 
@@ -108,7 +105,7 @@ fun AutomationSettingsScreen(
     var logs by remember { mutableStateOf<List<AutoTrackLogManager.LogEntry>>(emptyList()) }
 
     TallySecondaryScaffold(
-        title = "自动化与小爱",
+        title = "自动记账与自动化",
         onBack = onBack,
         showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
@@ -183,6 +180,7 @@ fun AutomationSettingsScreen(
             ) {
                 ArrowPreference(
                     title = "无障碍服务状态",
+                    modifier = Modifier.preferenceFlashTarget("无障碍服务状态"),
                     summary = if (a11yRunning) "运行中 · 点击前往系统设置" else "未运行 · 点击开启无障碍服务",
                     onClick = {
                         runCatching {
@@ -193,39 +191,41 @@ fun AutomationSettingsScreen(
                 SwitchPreference(
                     title = "启用自动记账助手",
                     modifier = Modifier.preferenceFlashTarget("启用自动记账监听"),
+                    summary = "监听微信/支付宝等支付页面并弹出记账确认窗",
                     checked = assistantEnabled,
-                    onCheckedChange = {
-                        assistantEnabled = it
-                        assistantConfig.isEnabled = it
+                    onCheckedChange = { checked ->
+                        assistantEnabled = checked
+                        assistantConfig.isEnabled = checked
+                        if (checked) {
+                            if (XiaoAiHookConfig.isAutoBookkeepingEnabled(context)) {
+                                XiaoAiHookConfig.setAutoBookkeepingEnabled(context, false)
+                                xiaoAiAuto = false
+                                notify("已开启无障碍自动记账，并停用小爱自动记账接管")
+                            } else {
+                                notify("已开启屏幕自动记账")
+                            }
+                        } else {
+                            notify("已关闭屏幕自动记账")
+                        }
                     },
                 )
-                SwitchPreference(
-                    title = "无障碍规则引擎",
-                    modifier = Modifier.preferenceFlashTarget("规则引擎识别"),
-                    summary = "使用新版结构化节点规则提取账单",
-                    checked = ruleEngineEnabled,
-                    onCheckedChange = {
-                        ruleEngineEnabled = it
-                        A11yRuleRepository.setRuleEngineEnabled(context, it)
-                    },
+                ArrowPreference(
+                    title = "记账助手设置",
+                    modifier = Modifier.preferenceFlashTarget("记账助手设置"),
+                    summary = "触发关键词管理、核心模块开关与 Shizuku 后台保活",
+                    onClick = { onNavigate(TallyRoute.AssistantSettings) },
                 )
-                SwitchPreference(
-                    title = "旧版规则兜底",
-                    checked = legacyFallback,
-                    enabled = ruleEngineEnabled,
-                    onCheckedChange = {
-                        legacyFallback = it
-                        A11yRuleRepository.setLegacyFallbackEnabled(context, it)
-                    },
+                ArrowPreference(
+                    title = "无障碍规则管理",
+                    modifier = Modifier.preferenceFlashTarget("无障碍规则管理"),
+                    summary = "启用规则引擎、编辑规则集、导入导出与沙盒试跑",
+                    onClick = { onNavigate(TallyRoute.A11yRuleManager) },
                 )
-                SwitchPreference(
-                    title = "自动匹配资产账户",
-                    modifier = Modifier.preferenceFlashTarget("自动关联资产账户"),
-                    checked = autoAssetEnabled,
-                    onCheckedChange = {
-                        autoAssetEnabled = it
-                        AutoAssetManager.setEnabled(context, it)
-                    },
+                ArrowPreference(
+                    title = "自动资产关联",
+                    modifier = Modifier.preferenceFlashTarget("自动资产关联"),
+                    summary = "按应用与关键词自动匹配资产账户，支持自定义关联规则",
+                    onClick = { onNavigate(TallyRoute.AutoAssetRules) },
                 )
                 SwitchPreference(
                     title = "自动防重检测",
@@ -302,6 +302,11 @@ fun AutomationSettingsScreen(
                     onCheckedChange = {
                         xiaoAiAuto = it
                         XiaoAiHookConfig.setAutoBookkeepingEnabled(context, it)
+                        if (it && assistantConfig.isEnabled) {
+                            assistantConfig.isEnabled = false
+                            assistantEnabled = false
+                            notify("已开启小爱自动记账接管，并停用无障碍自动记账")
+                        }
                     },
                 )
                 SwitchPreference(

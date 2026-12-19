@@ -117,6 +117,9 @@ private fun readSettingsLiveStatus(context: Context): SettingsLiveStatus {
 private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
     TallyRoute.FontSettings -> TallyRoute.AppearanceSettings
     TallyRoute.NavigationSettings -> TallyRoute.AppearanceSettings
+    TallyRoute.AssistantSettings -> TallyRoute.AutomationSettings
+    TallyRoute.A11yRuleManager -> TallyRoute.AutomationSettings
+    TallyRoute.AutoAssetRules -> TallyRoute.AutomationSettings
     is TallyRoute.AaLedger -> TallyRoute.LedgerManager
     else -> route
 }
@@ -124,6 +127,9 @@ private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
 private fun settingsStackForTarget(target: TallyRoute): List<TallyRoute> = when (target) {
     TallyRoute.FontSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.FontSettings)
     TallyRoute.NavigationSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.NavigationSettings)
+    TallyRoute.AssistantSettings -> listOf(TallyRoute.AutomationSettings, TallyRoute.AssistantSettings)
+    TallyRoute.A11yRuleManager -> listOf(TallyRoute.AutomationSettings, TallyRoute.A11yRuleManager)
+    TallyRoute.AutoAssetRules -> listOf(TallyRoute.AutomationSettings, TallyRoute.AutoAssetRules)
     is TallyRoute.AaLedger -> listOf(TallyRoute.LedgerManager, target)
     else -> listOf(target)
 }
@@ -198,7 +204,7 @@ private fun SettingsDirectoryContent(
             onClick = { onSelectRoute(TallyRoute.AiSettings) },
         )
         SettingsEntryRow(
-            title = "无障碍、小爱与向量分类",
+            title = "自动记账与无障碍",
             icon = { SettingsEntryIcon(SettingsAccents.Red, TallyIcons.Notifications) },
             endText = if (status.autoRecordActive) "已开启" else "未开启",
             selected = selectedRoute == TallyRoute.AutomationSettings,
@@ -566,6 +572,22 @@ fun SettingsHubScreen(
                                 )
 
                                 TallyRoute.AutomationSettings -> AutomationSettingsScreen(
+                                    onBack = popRight,
+                                    onNavigate = { pushRight(it) },
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AssistantSettings -> AssistantSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.A11yRuleManager -> A11yRuleManagerScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AutoAssetRules -> AutoAssetRulesScreen(
                                     onBack = popRight,
                                     showBackButton = canPopRight,
                                 )

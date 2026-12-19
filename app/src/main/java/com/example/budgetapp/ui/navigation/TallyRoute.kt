@@ -40,6 +40,15 @@ sealed interface TallyRoute : NavKey {
     data object AutomationSettings : TallyRoute
 
     @Serializable
+    data object AssistantSettings : TallyRoute
+
+    @Serializable
+    data object A11yRuleManager : TallyRoute
+
+    @Serializable
+    data object AutoAssetRules : TallyRoute
+
+    @Serializable
     data class AiChat(val screenshotPath: String? = null) : TallyRoute
 
     @Serializable

@@ -57,7 +57,7 @@ enum class SettingsSearchGroup(val label: String) {
     Backup("备份与 WebDAV 同步"),
     AiChat("AI 记账助手"),
     AiSettings("AI 模型与提示词"),
-    Automation("无障碍、小爱与向量分类"),
+    Automation("自动记账与自动化"),
     Security("安全与通用"),
     About("关于柏芸记账"),
 }
@@ -318,8 +318,12 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
 
     // 自动化
     entry(SettingsSearchGroup.Automation, "启用自动记账监听", TallyRoute.AutomationSettings, section = "无障碍自动记账")
-    entry(SettingsSearchGroup.Automation, "规则引擎识别", TallyRoute.AutomationSettings, section = "无障碍自动记账")
-    entry(SettingsSearchGroup.Automation, "自动关联资产账户", TallyRoute.AutomationSettings, section = "无障碍自动记账")
+    entry(SettingsSearchGroup.Automation, "记账助手设置", TallyRoute.AssistantSettings, summary = "触发关键词、核心模块与 Shizuku 后台保活", section = "无障碍自动记账")
+    entry(SettingsSearchGroup.Automation, "触发关键词管理", TallyRoute.AssistantSettings, summary = "按应用配置支出/收入触发关键词", section = "触发关键词管理")
+    entry(SettingsSearchGroup.Automation, "无障碍规则管理", TallyRoute.A11yRuleManager, summary = "规则集编辑、导入导出、节点点选与沙盒试跑", section = "无障碍自动记账")
+    entry(SettingsSearchGroup.Automation, "规则引擎识别", TallyRoute.A11yRuleManager, section = "引擎配置")
+    entry(SettingsSearchGroup.Automation, "自动资产关联", TallyRoute.AutoAssetRules, summary = "按应用与关键词自动匹配资产账户", section = "无障碍自动记账")
+    entry(SettingsSearchGroup.Automation, "自动关联资产账户", TallyRoute.AutoAssetRules, section = "常规设置")
     entry(SettingsSearchGroup.Automation, "自动记账防重检测", TallyRoute.AutomationSettings, section = "无障碍自动记账")
     entry(SettingsSearchGroup.Automation, "抓取日志记录", TallyRoute.AutomationSettings, section = "无障碍自动记账")
     entry(SettingsSearchGroup.Automation, "启用小爱记账劫持", TallyRoute.AutomationSettings, section = "澎湃 OS 4 小爱 AI 记账劫持")
