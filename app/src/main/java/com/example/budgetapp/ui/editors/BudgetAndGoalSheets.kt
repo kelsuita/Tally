@@ -43,7 +43,9 @@ import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.ui.theme.primaryTextButtonColors
 import com.example.budgetapp.util.CategoryManager
+import com.example.budgetapp.util.MonthlyBudget
 import com.example.budgetapp.viewmodel.FinanceViewModel
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import top.yukonga.miuix.kmp.basic.Button
@@ -66,6 +68,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun BudgetSettingSheet(
     show: Boolean,
     month: YearMonth,
+    initialPeriod: MonthlyBudget.Period = MonthlyBudget.Period.MONTH,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onMessage: (String) -> Unit,
@@ -73,10 +76,17 @@ fun BudgetSettingSheet(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
     val monthAmountState = rememberTextFieldState()
+    val dailyAmountState = rememberTextFieldState()
+    val weeklyAmountState = rememberTextFieldState()
+    val yearlyAmountState = rememberTextFieldState()
     val scrollState = rememberScrollState()
 
+    var periodIndex by remember { mutableIntStateOf(initialPeriod.ordinal) }
     var enabled by remember { mutableStateOf(false) }
     var detailed by remember { mutableStateOf(false) }
+    var dailyEnabled by remember { mutableStateOf(false) }
+    var weeklyEnabled by remember { mutableStateOf(false) }
+    var yearlyEnabled by remember { mutableStateOf(false) }
     var showDateBg by remember { mutableStateOf(true) }
     var showRecordCard by remember { mutableStateOf(true) }
     var submitting by remember { mutableStateOf(false) }
@@ -84,20 +94,24 @@ fun BudgetSettingSheet(
     val categories = remember(show) { CategoryManager.getExpenseCategories(context) }
     val categoryStates = remember(categories) { categories.associateWith { TextFieldState() } }
 
-    LaunchedEffect(show, month, categories) {
+    LaunchedEffect(show, month, categories, initialPeriod) {
         if (!show) {
             submitting = false
             return@LaunchedEffect
         }
         errorText = null
         submitting = false
-        enabled = prefs.getBoolean("is_budget_enabled", false)
-        detailed = prefs.getBoolean("is_detailed_budget_enabled", false)
-        showDateBg = prefs.getBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, true)
-        showRecordCard = prefs.getBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_CARD, true)
+        periodIndex = initialPeriod.ordinal.coerceIn(0, MonthlyBudget.Period.values().lastIndex)
+        enabled = prefs.getBoolean(MonthlyBudget.KEY_ENABLED, false)
+        detailed = prefs.getBoolean(MonthlyBudget.KEY_DETAILED_ENABLED, false)
+        dailyEnabled = prefs.getBoolean(MonthlyBudget.KEY_DAILY_ENABLED, false)
+        weeklyEnabled = prefs.getBoolean(MonthlyBudget.KEY_WEEKLY_ENABLED, false)
+        yearlyEnabled = prefs.getBoolean(MonthlyBudget.KEY_YEARLY_ENABLED, false)
+        showDateBg = prefs.getBoolean(MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, true)
+        showRecordCard = prefs.getBoolean(MonthlyBudget.KEY_RECORD_CARD, true)
         val currentMonthBudget = prefs.getFloat(
             "budget_${month.year}_${month.monthValue}",
-            prefs.getFloat("monthly_budget", 0f),
+            prefs.getFloat(MonthlyBudget.KEY_MONTHLY_BUDGET, 0f),
         )
         monthAmountState.edit {
             val text = if (currentMonthBudget.isFinite() && currentMonthBudget > 0f) {
@@ -107,6 +121,14 @@ fun BudgetSettingSheet(
             }
             replace(0, length, text)
         }
+        fun setAmountState(state: TextFieldState, key: String) {
+            val value = prefs.getFloat(key, 0f)
+            val text = if (value.isFinite() && value > 0f) trimDouble(value.toDouble()) else ""
+            state.edit { replace(0, length, text) }
+        }
+        setAmountState(dailyAmountState, MonthlyBudget.KEY_DAILY_BUDGET)
+        setAmountState(weeklyAmountState, MonthlyBudget.KEY_WEEKLY_BUDGET)
+        setAmountState(yearlyAmountState, MonthlyBudget.KEY_YEARLY_BUDGET)
         categories.forEach { cat ->
             val v = prefs.getFloat("budget_cat_$cat", 0f)
             val txt = if (v.isFinite() && v > 0f) trimDouble(v.toDouble()) else ""
@@ -114,9 +136,16 @@ fun BudgetSettingSheet(
         }
     }
 
+    val period = MonthlyBudget.Period.fromOrdinal(periodIndex)
+    val sheetTitle = if (period == MonthlyBudget.Period.MONTH) {
+        "${month.year}年${month.monthValue}月预算"
+    } else {
+        "${period.todayLabel}预算设置"
+    }
+
     TallyBottomSheet(
         show = show,
-        title = "${month.year}年${month.monthValue}月预算",
+        title = sheetTitle,
         scrollOffset = { scrollState.value.toFloat() },
         onDismissRequest = onDismiss,
     ) { innerPadding ->
@@ -126,46 +155,132 @@ fun BudgetSettingSheet(
                 .verticalScroll(scrollState)
                 .padding(innerPadding)
         ) {
+            TallySegmentedTabs(
+                tabs = MonthlyBudget.Period.values().map { it.tabLabel },
+                selectedIndex = periodIndex.coerceIn(0, MonthlyBudget.Period.values().lastIndex),
+                onSelect = { periodIndex = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            )
+
             TallyOverlayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
             ) {
+                val selectedEnabled = when (period) {
+                    MonthlyBudget.Period.DAY -> dailyEnabled
+                    MonthlyBudget.Period.WEEK -> weeklyEnabled
+                    MonthlyBudget.Period.MONTH -> enabled
+                    MonthlyBudget.Period.YEAR -> yearlyEnabled
+                }
                 SwitchPreference(
-                    title = "启用预算提醒",
-                    checked = enabled,
-                    onCheckedChange = { enabled = it },
+                    title = "启用${period.tabLabel}预算",
+                    summary = "在预算页显示${period.todayLabel}预算进度",
+                    checked = selectedEnabled,
+                    onCheckedChange = { checked ->
+                        when (period) {
+                            MonthlyBudget.Period.DAY -> dailyEnabled = checked
+                            MonthlyBudget.Period.WEEK -> weeklyEnabled = checked
+                            MonthlyBudget.Period.MONTH -> enabled = checked
+                            MonthlyBudget.Period.YEAR -> yearlyEnabled = checked
+                        }
+                    },
                 )
-                HorizontalDivider()
-                SwitchPreference(
-                    title = "按分类设置预算",
-                    summary = "开启后月度总预算由各分类预算汇总得出",
-                    checked = detailed,
-                    enabled = enabled,
-                    onCheckedChange = { detailed = it },
-                )
+                if (period == MonthlyBudget.Period.MONTH) {
+                    HorizontalDivider()
+                    SwitchPreference(
+                        title = "按分类设置预算",
+                        summary = "开启后月度总预算由各分类预算汇总得出",
+                        checked = detailed,
+                        enabled = enabled,
+                        onCheckedChange = { detailed = it },
+                    )
+                }
                 HorizontalDivider()
                 SwitchPreference(
                     title = "记账页显示预算卡片",
-                    summary = "在记账页顶部显示本月预算进度",
+                    summary = "在记账页顶部显示预算进度",
                     checked = showRecordCard,
                     onCheckedChange = {
                         showRecordCard = it
-                        prefs.edit().putBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_CARD, it).apply()
+                        prefs.edit().putBoolean(MonthlyBudget.KEY_RECORD_CARD, it).apply()
                     },
                 )
+                HorizontalDivider()
                 SwitchPreference(
                     title = "日历预算底色",
                     summary = "在记账页日历中按每日预算比例着色",
                     checked = showDateBg,
                     onCheckedChange = {
                         showDateBg = it
-                        prefs.edit().putBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, it).apply()
+                        prefs.edit().putBoolean(MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, it).apply()
                     },
                 )
             }
 
-            if (enabled && !detailed) {
+            if (period == MonthlyBudget.Period.DAY && dailyEnabled) {
+                SmallTitle(text = "日预算金额")
+                TallyOverlayCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        TallyOverlayTextField(
+                            state = dailyAmountState,
+                            label = "输入日预算金额",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            if (period == MonthlyBudget.Period.WEEK && weeklyEnabled) {
+                SmallTitle(text = "周预算金额")
+                TallyOverlayCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        TallyOverlayTextField(
+                            state = weeklyAmountState,
+                            label = "输入周预算金额",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            if (period == MonthlyBudget.Period.YEAR && yearlyEnabled) {
+                SmallTitle(text = "年预算金额")
+                TallyOverlayCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        TallyOverlayTextField(
+                            state = yearlyAmountState,
+                            label = "输入年预算金额",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            if (period == MonthlyBudget.Period.MONTH && enabled && !detailed) {
                 SmallTitle(text = "本月总预算")
                 TallyOverlayCard(
                     modifier = Modifier
@@ -185,7 +300,7 @@ fun BudgetSettingSheet(
                 }
             }
 
-            if (enabled && detailed) {
+            if (period == MonthlyBudget.Period.MONTH && enabled && detailed) {
                 SmallTitle(text = "分类预算")
                 TallyOverlayCard(
                     modifier = Modifier
@@ -226,45 +341,88 @@ fun BudgetSettingSheet(
                 enabled = !submitting,
                 onClick = {
                     if (!show || submitting) return@Button
+
+                    fun parseAmount(raw: String, label: String): Float? {
+                        val trimmed = raw.trim()
+                        if (trimmed.isEmpty()) return 0f
+                        val parsed = trimmed.toFloatOrNull()
+                        if (parsed == null || !parsed.isFinite() || parsed < 0f) {
+                            errorText = "${label}预算金额格式无效"
+                            return null
+                        }
+                        return parsed
+                    }
+
                     val editor = prefs.edit()
-                        .putBoolean("is_budget_enabled", enabled)
-                        .putBoolean("is_detailed_budget_enabled", detailed)
+                        .putBoolean(MonthlyBudget.KEY_ENABLED, enabled)
+                        .putBoolean(MonthlyBudget.KEY_DETAILED_ENABLED, detailed)
+                        .putBoolean(MonthlyBudget.KEY_DAILY_ENABLED, dailyEnabled)
+                        .putBoolean(MonthlyBudget.KEY_WEEKLY_ENABLED, weeklyEnabled)
+                        .putBoolean(MonthlyBudget.KEY_YEARLY_ENABLED, yearlyEnabled)
+
                     if (enabled) {
                         if (!detailed) {
-                            val raw = monthAmountState.text.toString().trim()
-                            val valFloat = if (raw.isEmpty()) 0f else {
-                                val parsed = raw.toFloatOrNull()
-                                if (parsed == null || !parsed.isFinite() || parsed < 0f) {
-                                    errorText = "预算金额格式无效"
-                                    return@Button
-                                }
-                                parsed
-                            }
+                            val valFloat = parseAmount(monthAmountState.text.toString(), "月度")
+                                ?: return@Button
                             editor.putFloat("budget_${month.year}_${month.monthValue}", valFloat)
-                            if (month == YearMonth.now() || !prefs.contains("monthly_budget")) {
-                                editor.putFloat("monthly_budget", valFloat)
+                            if (month == YearMonth.now() || !prefs.contains(MonthlyBudget.KEY_MONTHLY_BUDGET)) {
+                                editor.putFloat(MonthlyBudget.KEY_MONTHLY_BUDGET, valFloat)
                             }
                         } else {
                             categories.forEach { cat ->
-                                val raw = categoryStates[cat]?.text?.toString()?.trim().orEmpty()
-                                val v = if (raw.isEmpty()) 0f else {
-                                    val parsed = raw.toFloatOrNull()
-                                    if (parsed == null || !parsed.isFinite() || parsed < 0f) {
-                                        errorText = "分类「$cat」预算金额格式无效"
-                                        return@Button
-                                    }
-                                    parsed
-                                }
+                                val v = parseAmount(
+                                    categoryStates[cat]?.text?.toString().orEmpty(),
+                                    "分类「$cat」",
+                                ) ?: return@Button
                                 editor.putFloat("budget_cat_$cat", v)
                             }
                         }
+                    }
+
+                    if (dailyEnabled) {
+                        val valFloat = parseAmount(dailyAmountState.text.toString(), "日")
+                            ?: return@Button
+                        editor.putFloat(MonthlyBudget.KEY_DAILY_BUDGET, valFloat)
+                    }
+                    if (weeklyEnabled) {
+                        val valFloat = parseAmount(weeklyAmountState.text.toString(), "周")
+                            ?: return@Button
+                        editor.putFloat(MonthlyBudget.KEY_WEEKLY_BUDGET, valFloat)
+                    }
+                    if (yearlyEnabled) {
+                        val valFloat = parseAmount(yearlyAmountState.text.toString(), "年")
+                            ?: return@Button
+                        editor.putFloat(MonthlyBudget.KEY_YEARLY_BUDGET, valFloat)
+                    }
+
+                    val zone = ZoneId.systemDefault()
+                    val today = LocalDate.now()
+                    var earliestStart = Long.MAX_VALUE
+                    if (enabled) {
                         val monthStart = month.atDay(1)
-                            .atStartOfDay(ZoneId.systemDefault())
+                            .atStartOfDay(zone)
                             .toInstant()
                             .toEpochMilli()
-                        val existingStart = prefs.getLong("budget_start_time", 0L)
-                        if (existingStart == 0L || existingStart > monthStart) {
-                            editor.putLong("budget_start_time", monthStart)
+                        earliestStart = minOf(earliestStart, monthStart)
+                    }
+                    if (dailyEnabled) {
+                        val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
+                        earliestStart = minOf(earliestStart, start)
+                    }
+                    if (weeklyEnabled) {
+                        val start = MonthlyBudget.weekStart(today)
+                            .atStartOfDay(zone).toInstant().toEpochMilli()
+                        earliestStart = minOf(earliestStart, start)
+                    }
+                    if (yearlyEnabled) {
+                        val start = today.withDayOfYear(1)
+                            .atStartOfDay(zone).toInstant().toEpochMilli()
+                        earliestStart = minOf(earliestStart, start)
+                    }
+                    if (earliestStart != Long.MAX_VALUE) {
+                        val existingStart = prefs.getLong(MonthlyBudget.KEY_START_TIME, 0L)
+                        if (existingStart == 0L || existingStart > earliestStart) {
+                            editor.putLong(MonthlyBudget.KEY_START_TIME, earliestStart)
                         }
                     }
                     errorText = null

@@ -221,31 +221,48 @@ public final class LocalLedgerContextBuilder {
     private static void appendBudgetSummary(StringBuilder sb, Context context, LocalDate today,
                                             List<Transaction> txs, long currStart, long currEnd) {
         SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-        boolean enabled = prefs.getBoolean("is_budget_enabled", false);
-        if (!enabled) {
-            sb.append("【本月预算】未开启预算功能\n\n");
+        boolean monthlyEnabled = prefs.getBoolean("is_budget_enabled", false);
+        boolean dailyEnabled = prefs.getBoolean("is_daily_budget_enabled", false);
+        boolean weeklyEnabled = prefs.getBoolean("is_weekly_budget_enabled", false);
+        boolean yearlyEnabled = prefs.getBoolean("is_yearly_budget_enabled", false);
+        if (!monthlyEnabled && !dailyEnabled && !weeklyEnabled && !yearlyEnabled) {
+            sb.append("【预算】未开启预算功能\n\n");
             return;
         }
+
         boolean detailed = prefs.getBoolean("is_detailed_budget_enabled", false);
         float monthlyBudget = 0f;
         Map<String, Float> catBudgets = new LinkedHashMap<>();
-
-        if (detailed) {
-            List<String> cats = CategoryManager.getExpenseCategories(context);
-            for (String c : cats) {
-                float limit = prefs.getFloat("budget_cat_" + c, 0f);
-                if (limit > 0f) {
-                    monthlyBudget += limit;
-                    catBudgets.put(c, limit);
+        if (monthlyEnabled) {
+            if (detailed) {
+                List<String> cats = CategoryManager.getExpenseCategories(context);
+                for (String c : cats) {
+                    float limit = prefs.getFloat("budget_cat_" + c, 0f);
+                    if (limit > 0f) {
+                        monthlyBudget += limit;
+                        catBudgets.put(c, limit);
+                    }
                 }
+            } else {
+                float def = prefs.getFloat("monthly_budget", 0f);
+                String key = "budget_" + today.getYear() + "_" + today.getMonthValue();
+                monthlyBudget = prefs.getFloat(key, def);
             }
-        } else {
-            float def = prefs.getFloat("monthly_budget", 0f);
-            String key = "budget_" + today.getYear() + "_" + today.getMonthValue();
-            monthlyBudget = prefs.getFloat(key, def);
         }
 
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        java.time.LocalDate weekStartDate = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        long weekStart = weekStartDate.atStartOfDay(zone).toInstant().toEpochMilli();
+        long weekEnd = weekStartDate.plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+        long dayStart = today.atStartOfDay(zone).toInstant().toEpochMilli();
+        long dayEnd = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+        long yearStart = today.withDayOfYear(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        long yearEnd = today.withDayOfYear(today.lengthOfYear()).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+
         double spentForBudget = 0;
+        double weekSpent = 0;
+        double daySpent = 0;
+        double yearSpent = 0;
         Map<String, Double> catSpent = new HashMap<>();
         for (Transaction t : txs) {
             if (!t.isSettled || t.type != 0 || t.excludeFromBudget || t.excludeFromStats || "资产互转".equals(t.category)) continue;
@@ -255,27 +272,60 @@ public final class LocalLedgerContextBuilder {
                 Double prev = catSpent.get(cat);
                 catSpent.put(cat, (prev != null ? prev : 0.0) + t.amount);
             }
+            if (t.date >= weekStart && t.date <= weekEnd) weekSpent += t.amount;
+            if (t.date >= dayStart && t.date <= dayEnd) daySpent += t.amount;
+            if (t.date >= yearStart && t.date <= yearEnd) yearSpent += t.amount;
         }
 
-        double remaining = monthlyBudget - spentForBudget;
-        int remainDays = Math.max(1, today.lengthOfMonth() - today.getDayOfMonth() + 1);
-        double dailyAvail = remaining > 0 ? (remaining / remainDays) : 0.0;
-
-        sb.append("【本月预算】\n");
-        sb.append(String.format(Locale.US,
-                "总预算: ¥%.2f | 已用: ¥%.2f | 剩余: ¥%.2f | 本月剩余%d天日均可用: ¥%.2f\n",
-                monthlyBudget, spentForBudget, remaining, remainDays, dailyAvail));
-
-        if (!catBudgets.isEmpty()) {
-            sb.append("分类预算进度: ");
-            int i = 0;
-            for (Map.Entry<String, Float> e : catBudgets.entrySet()) {
-                double used = catSpent.containsKey(e.getKey()) ? catSpent.get(e.getKey()) : 0.0;
-                if (i++ > 0) sb.append("；");
-                sb.append(String.format(Locale.US, "%s 已用¥%.2f/¥%.2f%s",
-                        e.getKey(), used, e.getValue(), used > e.getValue() ? "(已超支)" : ""));
+        if (monthlyEnabled) {
+            double remaining = monthlyBudget - spentForBudget;
+            int remainDays = Math.max(1, today.lengthOfMonth() - today.getDayOfMonth() + 1);
+            double dailyAvail = remaining > 0 ? (remaining / remainDays) : 0.0;
+            sb.append("【本月预算】\n");
+            sb.append(String.format(Locale.US,
+                    "总预算: ¥%.2f | 已用: ¥%.2f | 剩余: ¥%.2f | 本月剩余%d天日均可用: ¥%.2f\n",
+                    monthlyBudget, spentForBudget, remaining, remainDays, dailyAvail));
+            if (!catBudgets.isEmpty()) {
+                sb.append("分类预算进度: ");
+                int i = 0;
+                for (Map.Entry<String, Float> e : catBudgets.entrySet()) {
+                    double used = catSpent.containsKey(e.getKey()) ? catSpent.get(e.getKey()) : 0.0;
+                    if (i++ > 0) sb.append("；");
+                    sb.append(String.format(Locale.US, "%s 已用¥%.2f/¥%.2f%s",
+                            e.getKey(), used, e.getValue(), used > e.getValue() ? "(已超支)" : ""));
+                }
+                sb.append("\n");
             }
-            sb.append("\n");
+        }
+
+        if (weeklyEnabled) {
+            float weeklyBudget = prefs.getFloat("weekly_budget", 0f);
+            double remaining = weeklyBudget - weekSpent;
+            int remainDays = (int) java.time.temporal.ChronoUnit.DAYS.between(today, weekStartDate.plusDays(6)) + 1;
+            remainDays = Math.max(1, remainDays);
+            double dailyAvail = remaining > 0 ? (remaining / remainDays) : 0.0;
+            sb.append("【本周预算】\n");
+            sb.append(String.format(Locale.US,
+                    "总预算: ¥%.2f | 已用: ¥%.2f | 剩余: ¥%.2f | 本周剩余%d天日均可用: ¥%.2f\n",
+                    weeklyBudget, weekSpent, remaining, remainDays, dailyAvail));
+        }
+
+        if (dailyEnabled) {
+            float dailyBudget = prefs.getFloat("daily_budget", 0f);
+            double remaining = dailyBudget - daySpent;
+            sb.append("【今日预算】\n");
+            sb.append(String.format(Locale.US,
+                    "总预算: ¥%.2f | 已用: ¥%.2f | 剩余: ¥%.2f\n",
+                    dailyBudget, daySpent, remaining));
+        }
+
+        if (yearlyEnabled) {
+            float yearlyBudget = prefs.getFloat("yearly_budget", 0f);
+            double remaining = yearlyBudget - yearSpent;
+            sb.append("【本年预算】\n");
+            sb.append(String.format(Locale.US,
+                    "总预算: ¥%.2f | 已用: ¥%.2f | 剩余: ¥%.2f\n",
+                    yearlyBudget, yearSpent, remaining));
         }
         sb.append("\n");
     }

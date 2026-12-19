@@ -29,6 +29,7 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.util.AssistantConfig
 import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.util.CreditCardBillingHelper
+import com.example.budgetapp.util.MonthlyBudget
 import com.example.budgetapp.util.ThemeConfig
 import java.time.LocalDate
 import java.time.YearMonth
@@ -66,7 +67,8 @@ object MiuixWidgetEngine {
         val monthExceeded: Boolean,
         val monthUsedPercent: Int,
         val remainingDays: Int,
-        val hasBudget: Boolean
+        val hasBudget: Boolean,
+        val periodLabel: String = "月"
     )
 
     data class UpcomingObligation(
@@ -147,54 +149,72 @@ object MiuixWidgetEngine {
 
         val today = LocalDate.now()
         val ym = YearMonth.from(today)
-        val daysInMonth = ym.lengthOfMonth()
-        val remainingDays = max(1, daysInMonth - today.dayOfMonth + 1)
-
-        val isDetailed = prefs.getBoolean("is_detailed_budget_enabled", false)
-        var monthlyBudget = 0.0
-        if (isDetailed) {
-            val cats = CategoryManager.getExpenseCategories(appCtx)
-            for (cat in cats) {
-                monthlyBudget += prefs.getFloat("budget_cat_$cat", 0f).toDouble()
-            }
-        } else {
-            val defaultBudget = prefs.getFloat("monthly_budget", 0f)
-            val monthKey = "budget_${today.year}_${today.monthValue}"
-            monthlyBudget = prefs.getFloat(monthKey, defaultBudget).toDouble()
-        }
-
         val zone = ZoneId.systemDefault()
-        val startOfMonth = ym.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val startOfToday = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val endOfToday = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L
-
-        val monthExp = db.transactionDao().getTotalAmountByTypeSync(startOfMonth, endOfToday, 0) ?: 0.0
         val todayExp = db.transactionDao().getTotalAmountByTypeSync(startOfToday, endOfToday, 0) ?: 0.0
 
-        val hasBudget = monthlyBudget > 0.01
-        val remainingBudget = monthlyBudget - monthExp
+        val monthly = MonthlyBudget.resolveMonthly(appCtx, ym).toDouble()
+        val weekly = MonthlyBudget.resolveWeekly(appCtx, today).toDouble()
+        val daily = MonthlyBudget.resolveDaily(appCtx, today).toDouble()
+        val yearly = MonthlyBudget.resolveYearly(appCtx, today.year).toDouble()
+        val period = when {
+            monthly > 0.01 -> MonthlyBudget.Period.MONTH
+            weekly > 0.01 -> MonthlyBudget.Period.WEEK
+            daily > 0.01 -> MonthlyBudget.Period.DAY
+            yearly > 0.01 -> MonthlyBudget.Period.YEAR
+            else -> MonthlyBudget.Period.MONTH
+        }
+        val budget = when (period) {
+            MonthlyBudget.Period.MONTH -> monthly
+            MonthlyBudget.Period.WEEK -> weekly
+            MonthlyBudget.Period.DAY -> daily
+            MonthlyBudget.Period.YEAR -> yearly
+        }
+
+        val periodStartDate = MonthlyBudget.periodStart(period, today)
+        val periodEndDate = MonthlyBudget.periodEnd(period, today)
+        val remainingDays = max(1, ChronoUnit.DAYS.between(today, periodEndDate).toInt() + 1)
+        val startOfPeriod = periodStartDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val periodExp = db.transactionDao().getTotalAmountByTypeSync(startOfPeriod, endOfToday, 0) ?: 0.0
+        val monthExp = if (period == MonthlyBudget.Period.MONTH) {
+            periodExp
+        } else {
+            val startOfMonth = ym.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            db.transactionDao().getTotalAmountByTypeSync(startOfMonth, endOfToday, 0) ?: 0.0
+        }
+
+        val hasBudget = budget > 0.01
+        val remainingBudget = budget - periodExp
         // 今日起始可用预算均摊到剩余天数
-        val spentBeforeToday = max(0.0, monthExp - todayExp)
-        val availableAtStartOfToday = max(0.0, monthlyBudget - spentBeforeToday)
+        val spentBeforeToday = max(0.0, periodExp - todayExp)
+        val availableAtStartOfToday = max(0.0, budget - spentBeforeToday)
         val todayLimit = if (hasBudget) availableAtStartOfToday / remainingDays.toDouble() else 0.0
         val todaySafeSpend = if (hasBudget) max(0.0, todayLimit - todayExp) else 0.0
         val todayExceeded = hasBudget && todayExp > todayLimit + 0.004
-        val monthExceeded = hasBudget && monthExp > monthlyBudget + 0.004
-        val monthUsedPct = if (hasBudget) ((monthExp / monthlyBudget) * 100.0).toInt().coerceAtLeast(0) else 0
+        val periodExceeded = hasBudget && periodExp > budget + 0.004
+        val periodUsedPct = if (hasBudget) ((periodExp / budget) * 100.0).toInt().coerceAtLeast(0) else 0
+        val periodLabel = when (period) {
+            MonthlyBudget.Period.MONTH -> "月"
+            MonthlyBudget.Period.WEEK -> "周"
+            MonthlyBudget.Period.DAY -> "日"
+            MonthlyBudget.Period.YEAR -> "年"
+        }
 
         return BudgetSnapshot(
             symbol = symbol,
-            monthlyBudget = monthlyBudget,
-            monthExpense = monthExp,
+            monthlyBudget = budget,
+            monthExpense = if (hasBudget) periodExp else monthExp,
             todayExpense = todayExp,
             remainingBudget = remainingBudget,
             todaySafeSpend = todaySafeSpend,
             todayLimit = todayLimit,
             todayExceeded = todayExceeded,
-            monthExceeded = monthExceeded,
-            monthUsedPercent = monthUsedPct,
+            monthExceeded = periodExceeded,
+            monthUsedPercent = periodUsedPct,
             remainingDays = remainingDays,
-            hasBudget = hasBudget
+            hasBudget = hasBudget,
+            periodLabel = periodLabel
         )
     }
 

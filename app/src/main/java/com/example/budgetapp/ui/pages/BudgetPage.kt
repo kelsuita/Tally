@@ -22,7 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.budgetapp.database.Goal
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyOverlayCard
+import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.combineScrollPadding
@@ -42,6 +46,7 @@ import com.example.budgetapp.ui.components.formatDateTime
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.components.isCountableExpense
 import com.example.budgetapp.ui.components.txDisplayRemark
+import com.example.budgetapp.ui.components.txLocalDate
 import com.example.budgetapp.ui.components.txYearMonth
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.FinanceColors
@@ -55,6 +60,7 @@ import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.util.MonthlyBudget
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -82,7 +88,7 @@ fun BudgetPage(
     pendingReimburse: List<Transaction>,
     budgetRevision: Int,
     bottomClearance: Dp,
-    onOpenBudgetSettings: (YearMonth) -> Unit,
+    onOpenBudgetSettings: (YearMonth, MonthlyBudget.Period) -> Unit,
     onAddGoal: () -> Unit,
     onEditGoal: (Goal) -> Unit,
     onQuickReimburse: (Transaction) -> Unit,
@@ -101,27 +107,41 @@ fun BudgetPage(
     val today = remember { LocalDate.now() }
     val currentMonth = remember(today) { YearMonth.from(today) }
     val prefs = remember(context) { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
-
-    val totalBudget = remember(context, currentMonth, budgetRevision) {
-        MonthlyBudget.resolve(context, currentMonth).toDouble()
-    }
-    val detailedEnabled = remember(prefs, budgetRevision) {
-        prefs.getBoolean("is_detailed_budget_enabled", false)
-    }
-    val monthExpenses = remember(transactions, currentMonth) {
-        transactions.filter {
-            it.isCountableExpense() && !it.excludeFromBudget && txYearMonth(it) == currentMonth
+    val initialPeriod = remember {
+        if (MonthlyBudget.isEnabled(context, MonthlyBudget.Period.MONTH)) {
+            MonthlyBudget.Period.MONTH
+        } else {
+            MonthlyBudget.Period.values().firstOrNull { MonthlyBudget.isEnabled(context, it) }
+                ?: MonthlyBudget.Period.MONTH
         }
     }
-    val spent = remember(monthExpenses) { monthExpenses.sumOf { it.effectiveAmount } }
-    val remaining = totalBudget - spent
-    val remainingDays = (currentMonth.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
+    var selectedPeriod by remember { mutableStateOf(initialPeriod) }
+    val periodStart = remember(selectedPeriod, today) { MonthlyBudget.periodStart(selectedPeriod, today) }
+    val periodEnd = remember(selectedPeriod, today) { MonthlyBudget.periodEnd(selectedPeriod, today) }
 
-    val categoryBreakdown = remember(detailedEnabled, totalBudget, prefs, monthExpenses, budgetRevision) {
-        if (!detailedEnabled || totalBudget <= 0.0) {
+    val totalBudget = remember(context, selectedPeriod, today, budgetRevision) {
+        MonthlyBudget.resolve(context, selectedPeriod, today).toDouble()
+    }
+    val detailedEnabled = remember(prefs, budgetRevision) {
+        prefs.getBoolean(MonthlyBudget.KEY_DETAILED_ENABLED, false)
+    }
+    val periodExpenses = remember(transactions, selectedPeriod, today, periodStart, periodEnd) {
+        transactions.filter {
+            it.isCountableExpense() && !it.excludeFromBudget &&
+                txLocalDate(it) in periodStart..periodEnd
+        }
+    }
+    val spent = remember(periodExpenses) { periodExpenses.sumOf { it.effectiveAmount } }
+    val remaining = totalBudget - spent
+    val remainingDays = remember(selectedPeriod, today, periodEnd) {
+        (ChronoUnit.DAYS.between(today, periodEnd) + 1).toInt().coerceAtLeast(1)
+    }
+
+    val categoryBreakdown = remember(selectedPeriod, detailedEnabled, totalBudget, prefs, periodExpenses, budgetRevision) {
+        if (selectedPeriod != MonthlyBudget.Period.MONTH || !detailedEnabled || totalBudget <= 0.0) {
             emptyList()
         } else {
-            val spentByCat = monthExpenses.groupBy { it.category?.takeIf { c -> c.isNotBlank() } ?: "其他" }
+            val spentByCat = periodExpenses.groupBy { it.category?.takeIf { c -> c.isNotBlank() } ?: "其他" }
                 .mapValues { (_, list) -> list.sumOf { it.effectiveAmount } }
             CategoryManager.getExpenseCategories(context).mapNotNull { cat ->
                 val limit = prefs.getFloat("budget_cat_$cat", 0f).toDouble()
@@ -146,7 +166,12 @@ fun BudgetPage(
         topBar = {
             TallyTopAppBar(
                 title = "预算",
-                subtitle = "${currentMonth.year}年${currentMonth.monthValue}月",
+                subtitle = when (selectedPeriod) {
+                    MonthlyBudget.Period.DAY -> "${today.monthValue}月${today.dayOfMonth}日"
+                    MonthlyBudget.Period.WEEK -> "本周 ${periodStart.monthValue}月${periodStart.dayOfMonth}日 - ${periodEnd.monthValue}月${periodEnd.dayOfMonth}日"
+                    MonthlyBudget.Period.MONTH -> "${currentMonth.year}年${currentMonth.monthValue}月"
+                    MonthlyBudget.Period.YEAR -> "${today.year}年"
+                },
                 glass = glassActive,
                 blurEnabled = blurActive,
                 pageBackground = pageBackground,
@@ -161,7 +186,7 @@ fun BudgetPage(
                     TopBarActionButton(
                         icon = TallyIcons.Tune,
                         contentDescription = "调整预算",
-                        onClick = { onOpenBudgetSettings(currentMonth) },
+                        onClick = { onOpenBudgetSettings(currentMonth, selectedPeriod) },
                     )
                     TopBarActionButton(
                         icon = TallyIcons.Settings,
@@ -184,7 +209,18 @@ fun BudgetPage(
             overscrollEffect = null,
             contentPadding = contentPadding,
         ) {
-            item(key = "hero_title") { SmallTitle(text = "本月预算") }
+            item(key = "budget_period_tabs") {
+                TallySegmentedTabs(
+                    tabs = MonthlyBudget.Period.values().map { it.tabLabel },
+                    selectedIndex = selectedPeriod.ordinal,
+                    onSelect = { selectedPeriod = MonthlyBudget.Period.fromOrdinal(it) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 8.dp),
+                )
+            }
+            item(key = "hero_title") { SmallTitle(text = "${selectedPeriod.todayLabel}预算") }
             item(key = "hero_card") {
                 TallyOverlayCard(
                     modifier = Modifier
@@ -195,20 +231,20 @@ fun BudgetPage(
                     Column(modifier = Modifier.padding(16.dp)) {
                         if (totalBudget <= 0.0) {
                             Text(
-                                text = "尚未设置本月预算",
+                                text = "尚未设置${selectedPeriod.todayLabel}预算",
                                 style = MiuixTheme.textStyles.headline2,
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "本月已支出 ${formatMoney(spent)}，设置预算后可自动计算每日可用额度。",
+                                text = "${selectedPeriod.todayLabel}已支出 ${formatMoney(spent)}，设置预算后可自动计算每日可用额度。",
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Spacer(Modifier.height(12.dp))
                             TextButton(
-                                text = "设置本月预算",
-                                onClick = { onOpenBudgetSettings(currentMonth) },
+                                text = "设置${selectedPeriod.todayLabel}预算",
+                                onClick = { onOpenBudgetSettings(currentMonth, selectedPeriod) },
                                 colors = primaryTextButtonColors(),
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -220,7 +256,7 @@ fun BudgetPage(
                                 else -> progressAccent()
                             }
                             Text(
-                                text = if (remaining >= 0) "本月剩余可用" else "本月已超支",
+                                text = if (remaining >= 0) "${selectedPeriod.todayLabel}剩余可用" else "${selectedPeriod.todayLabel}已超支",
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
@@ -250,7 +286,11 @@ fun BudgetPage(
                                 )
                                 Text(
                                     text = if (remaining >= 0) {
-                                        "日均可用 ${formatCompactMoney(remaining / remainingDays)}"
+                                        if (selectedPeriod == MonthlyBudget.Period.DAY) {
+                                            "可用 ${formatCompactMoney(remaining)}"
+                                        } else {
+                                            "日均可用 ${formatCompactMoney(remaining / remainingDays)}"
+                                        }
                                     } else {
                                         "进度 ${((spent / totalBudget) * 100).roundToInt()}%"
                                     },
@@ -261,7 +301,7 @@ fun BudgetPage(
                             Spacer(Modifier.height(12.dp))
                             TextButton(
                                 text = "调整预算",
-                                onClick = { onOpenBudgetSettings(currentMonth) },
+                                onClick = { onOpenBudgetSettings(currentMonth, selectedPeriod) },
                                 colors = primaryTextButtonColors(),
                                 modifier = Modifier.fillMaxWidth(),
                             )

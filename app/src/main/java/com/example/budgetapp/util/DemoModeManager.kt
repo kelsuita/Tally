@@ -45,6 +45,12 @@ object DemoModeManager {
         "is_budget_enabled",
         "is_detailed_budget_enabled",
         "monthly_budget",
+        "is_daily_budget_enabled",
+        "daily_budget",
+        "is_weekly_budget_enabled",
+        "weekly_budget",
+        "is_yearly_budget_enabled",
+        "yearly_budget",
         "budget_start_time",
         "last_budget_tab",
         "key_enable_assets_module",
@@ -169,7 +175,7 @@ object DemoModeManager {
 
         // 先移除演示模式写入的所有 budget_* 键
         for (key in appPrefs.all.keys) {
-            if (key.startsWith("budget_")) {
+            if (key.startsWith("budget_") || key in MANAGED_APP_KEYS) {
                 appEditor.remove(key)
             }
         }
@@ -230,6 +236,12 @@ object DemoModeManager {
         editor.putBoolean("is_budget_enabled", true)
         editor.putBoolean("is_detailed_budget_enabled", true)
         editor.putFloat("monthly_budget", 5200f)
+        editor.putBoolean("is_daily_budget_enabled", true)
+        editor.putFloat("daily_budget", 200f)
+        editor.putBoolean("is_weekly_budget_enabled", true)
+        editor.putFloat("weekly_budget", 1300f)
+        editor.putBoolean("is_yearly_budget_enabled", false)
+        editor.putFloat("yearly_budget", 0f)
         editor.putLong("budget_start_time", budgetStartMs)
         editor.putFloat("budget_${lastMonth.year}_${lastMonth.monthValue}", 5200f)
         editor.putFloat("budget_${currMonth.year}_${currMonth.monthValue}", 5200f)

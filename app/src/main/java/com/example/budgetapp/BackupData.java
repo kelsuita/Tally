@@ -38,6 +38,9 @@ public class BackupData {
 
     public List<Transaction> records;
 
+    // 【第三方导入】由导入解析器返回的预算配置（不参与 ZIP 备份恢复）
+    public ImportedBudget importedBudget;
+
     public BackupData() {}
 
     public BackupData(List<Transaction> records, List<AssetAccount> assets, List<Goal> goals) {
@@ -73,5 +76,17 @@ public class BackupData {
             this.type = type;
             this.value = value;
         }
+    }
+
+    public static class ImportedBudget {
+        public boolean hasDaily;
+        public double daily;
+        public boolean hasWeekly;
+        public double weekly;
+        public boolean hasMonthly;
+        public double monthly;
+        public boolean hasYearly;
+        public double yearly;
+        public long startTime = 0L;
     }
 }

@@ -46,7 +46,11 @@ class MiuixQuickSpendWidget : AppWidgetProvider() {
                     else -> MiuixWidgetEngine.formatMoney(snap.symbol, snap.todaySafeSpend)
                 }
                 val subText = if (snap.hasBudget) {
-                    "今日已花 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.todayExpense)} · 剩 ${snap.remainingDays} 天"
+                    if (snap.periodLabel == "日") {
+                        "今日已花 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.todayExpense)}"
+                    } else {
+                        "今日已花 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.todayExpense)} · 剩 ${snap.remainingDays} 天"
+                    }
                 } else {
                     "本月已花 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.monthExpense)} · 点此设预算"
                 }

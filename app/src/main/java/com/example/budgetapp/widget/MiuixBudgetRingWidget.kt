@@ -35,7 +35,13 @@ class MiuixBudgetRingWidget : AppWidgetProvider() {
                     hasBudget = snap.hasBudget,
                     isDark = isDark
                 )
-                val monthBadge = "${LocalDate.now().monthValue}月"
+                val today = LocalDate.now()
+                val monthBadge = when (snap.periodLabel) {
+                    "月" -> "${today.monthValue}月"
+                    "周" -> "本周"
+                    "日" -> "今日"
+                    else -> "${today.year}年"
+                }
                 val primaryColor = ContextCompat.getColor(context, R.color.widget_text_primary)
                 val dangerColor = ContextCompat.getColor(context, R.color.widget_danger)
 
@@ -47,7 +53,13 @@ class MiuixBudgetRingWidget : AppWidgetProvider() {
                 val totalText = if (snap.hasBudget) {
                     "已用 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.monthExpense)} / ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.monthlyBudget)}"
                 } else {
-                    "本月已花 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.monthExpense)}"
+                    val prefix = when (snap.periodLabel) {
+                        "周" -> "本周"
+                        "日" -> "今日"
+                        "年" -> "本年"
+                        else -> "本月"
+                    }
+                    "${prefix}已花 ${MiuixWidgetEngine.formatCompact(snap.symbol, snap.monthExpense)}"
                 }
 
                 for (id in appWidgetIds) {

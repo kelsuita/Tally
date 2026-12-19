@@ -207,6 +207,36 @@ fun RecordPage(
             .filter { it.isCountableExpense() && !it.excludeFromBudget }
             .sumOf { it.effectiveAmount }
     }
+    val dailyBudget = remember(context, today, budgetRevision) {
+        MonthlyBudget.resolveDaily(context, today).toDouble()
+    }
+    val weeklyBudget = remember(context, today, budgetRevision) {
+        MonthlyBudget.resolveWeekly(context, today).toDouble()
+    }
+    val weekStart = remember(today) { MonthlyBudget.weekStart(today) }
+    val weekEnd = remember(today) { MonthlyBudget.weekEnd(today) }
+    val weeklySpent = remember(transactions, weekStart, weekEnd) {
+        transactions
+            .filter {
+                it.isCountableExpense() && !it.excludeFromBudget &&
+                    txLocalDate(it) in weekStart..weekEnd
+            }
+            .sumOf { it.effectiveAmount }
+    }
+    val dailySpent = remember(transactions, today) {
+        transactions
+            .filter {
+                it.isCountableExpense() && !it.excludeFromBudget && txLocalDate(it) == today
+            }
+            .sumOf { it.effectiveAmount }
+    }
+    val budgetRows = remember(monthBudget, budgetSpent, weeklyBudget, weeklySpent, dailyBudget, dailySpent) {
+        buildList {
+            if (monthBudget > 0.0) add(Triple("本月预算", monthBudget, budgetSpent))
+            if (weeklyBudget > 0.0) add(Triple("本周预算", weeklyBudget, weeklySpent))
+            if (dailyBudget > 0.0) add(Triple("今日预算", dailyBudget, dailySpent))
+        }
+    }
 
     val weeks = remember(currentMonth, selectedDate, weekMode) {
         buildCalendarWeeks(currentMonth, selectedDate, weekMode)
@@ -458,41 +488,43 @@ fun RecordPage(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        if (showBudgetCard && monthBudget > 0.0) {
-                            Spacer(Modifier.height(14.dp))
-                            val ratio = (budgetSpent / monthBudget).toFloat().coerceIn(0f, 1f)
-                            val indicatorColor = when {
-                                budgetSpent > monthBudget -> FinanceColors.destructive
-                                ratio >= 0.8f -> FinanceColors.warning
-                                else -> progressAccent()
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = "本月预算 ${formatCompactMoney(monthBudget)}",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        if (showBudgetCard && budgetRows.isNotEmpty()) {
+                            budgetRows.forEachIndexed { idx, (label, limit, used) ->
+                                if (idx == 0) Spacer(Modifier.height(14.dp)) else Spacer(Modifier.height(12.dp))
+                                val ratio = (used / limit).toFloat().coerceIn(0f, 1f)
+                                val indicatorColor = when {
+                                    used > limit -> FinanceColors.destructive
+                                    ratio >= 0.8f -> FinanceColors.warning
+                                    else -> progressAccent()
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "$label ${formatCompactMoney(limit)}",
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                    Text(
+                                        text = if (used > limit) {
+                                            "超支 ${formatCompactMoney(used - limit)}"
+                                        } else {
+                                            "剩 ${formatCompactMoney(limit - used)}"
+                                        },
+                                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                        color = indicatorColor,
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                LinearProgressIndicator(
+                                    progress = ratio,
+                                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                        foregroundColor = indicatorColor,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                                Text(
-                                    text = if (budgetSpent > monthBudget) {
-                                        "超支 ${formatCompactMoney(budgetSpent - monthBudget)}"
-                                    } else {
-                                        "剩 ${formatCompactMoney(monthBudget - budgetSpent)}"
-                                    },
-                                    style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-                                    color = indicatorColor,
-                                )
                             }
-                            Spacer(Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = ratio,
-                                colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                    foregroundColor = indicatorColor,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
@@ -552,9 +584,14 @@ fun RecordPage(
                                         val inc = dailyIncomeMap[date] ?: 0.0
                                         val hasRepay = repayDates.contains(date)
                                         val hasBill = billDates.contains(date)
-                                        val dailyBudget = if (monthBudget > 0.0) monthBudget / YearMonth.from(date).lengthOfMonth() else 0.0
-                                        val budgetTint = if (showDateBudgetTint && dailyBudget > 0.0 && exp > 0.0) {
-                                            val ratio = exp / dailyBudget
+                                        val dayBudget = when {
+                                            dailyBudget > 0.0 -> dailyBudget
+                                            weeklyBudget > 0.0 -> weeklyBudget / 7.0
+                                            monthBudget > 0.0 -> monthBudget / YearMonth.from(date).lengthOfMonth()
+                                            else -> 0.0
+                                        }
+                                        val budgetTint = if (showDateBudgetTint && dayBudget > 0.0 && exp > 0.0) {
+                                            val ratio = exp / dayBudget
                                             when {
                                                 ratio > 1.5 -> FinanceColors.destructive.copy(alpha = 0.18f)
                                                 ratio > 1.0 -> FinanceColors.warning.copy(alpha = 0.16f)

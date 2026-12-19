@@ -157,7 +157,10 @@ public class QuickAddTileService extends TileService {
             // ================= 【新增】不计入预算逻辑开始 =================
             ImageView ivExcludeBudget = floatView.findViewById(R.id.iv_window_exclude_budget);
             SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
-            boolean isBudgetFeatureEnabled = prefs.getBoolean("is_budget_enabled", false);
+            boolean isBudgetFeatureEnabled = prefs.getBoolean("is_budget_enabled", false)
+                || prefs.getBoolean("is_daily_budget_enabled", false)
+                || prefs.getBoolean("is_weekly_budget_enabled", false)
+                || prefs.getBoolean("is_yearly_budget_enabled", false);
             final boolean[] isExcludedFromBudget = { false }; // 悬浮窗默认计入预算
 
             if (isBudgetFeatureEnabled && ivExcludeBudget != null) {

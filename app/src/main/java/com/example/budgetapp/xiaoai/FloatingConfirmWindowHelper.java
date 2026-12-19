@@ -162,7 +162,10 @@ public final class FloatingConfirmWindowHelper {
             if (btnViewPhoto != null) btnViewPhoto.setVisibility(View.GONE);
 
             SharedPreferences prefs = appCtx.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-            boolean isBudgetEnabled = prefs.getBoolean("is_budget_enabled", false);
+            boolean isBudgetEnabled = prefs.getBoolean("is_budget_enabled", false)
+                || prefs.getBoolean("is_daily_budget_enabled", false)
+                || prefs.getBoolean("is_weekly_budget_enabled", false)
+                || prefs.getBoolean("is_yearly_budget_enabled", false);
             final boolean[] isExcluded = {draft.excludeFromBudget};
 
             if (isBudgetEnabled && ivExcludeBudget != null) {

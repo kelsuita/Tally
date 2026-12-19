@@ -2,8 +2,13 @@ package com.example.budgetapp.util;
 
 import com.example.budgetapp.BackupData;
 import com.example.budgetapp.database.AssetAccount;
+import com.example.budgetapp.database.RecurringRule;
 import com.example.budgetapp.database.Transaction;
 import com.example.budgetapp.util.XiaoxingObjectBoxReader.FieldValue;
+import com.example.budgetapp.util.XiaoxingObjectBoxReader.RelationRow;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import static com.example.budgetapp.util.XiaoxingObjectBoxReader.asBool;
 import static com.example.budgetapp.util.XiaoxingObjectBoxReader.asDouble;
@@ -15,6 +20,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -35,9 +42,11 @@ import java.util.Set;
 public final class XiaoxingBackupImportParser {
 
     private final Map<String, List<Map<String, FieldValue>>> records;
+    private final List<RelationRow> relations;
     private final List<AssetAccount> existingAssets;
     private final List<AssetAccount> newAssets = new ArrayList<>();
     private final List<Transaction> transactions = new ArrayList<>();
+    private final List<RecurringRule> recurringRules = new ArrayList<>();
     private final List<String> expCats;
     private final List<String> incCats;
     private final Map<String, List<String>> subCatMap;
@@ -51,6 +60,10 @@ public final class XiaoxingBackupImportParser {
     private final Map<Long, String> itemTypeNameById = new HashMap<>();
     private final Map<Long, String> shopNameById = new HashMap<>();
     private final Map<Integer, String> currencySymbolById = new HashMap<>();
+    private final Map<Long, String> tagNameById = new HashMap<>();
+    private final Set<Long> activeBookIds = new HashSet<>();
+    private final Map<Long, LinkedHashSet<Long>> detailTagIds = new HashMap<>();
+    private boolean hasBookRows = false;
     private final Map<Long, BigDecimal> accountIncome = new HashMap<>();
     private final Map<Long, BigDecimal> accountSpending = new HashMap<>();
     private final Map<Long, BigDecimal> targetLiabilityBalance = new HashMap<>();
@@ -61,12 +74,14 @@ public final class XiaoxingBackupImportParser {
 
     private XiaoxingBackupImportParser(
             Map<String, List<Map<String, FieldValue>>> records,
+            List<RelationRow> relations,
             List<String> expenseCategories,
             List<String> incomeCategories,
             Map<String, List<String>> subCategoryMap,
             List<AssetAccount> existingAssets
     ) {
         this.records = records != null ? records : new HashMap<>();
+        this.relations = relations != null ? relations : new ArrayList<>();
         this.expCats = expenseCategories != null ? expenseCategories : new ArrayList<>();
         this.incCats = incomeCategories != null ? incomeCategories : new ArrayList<>();
         this.subCatMap = subCategoryMap != null ? subCategoryMap : new HashMap<>();
@@ -85,8 +100,8 @@ public final class XiaoxingBackupImportParser {
             Map<String, List<String>> subCategoryMap,
             List<AssetAccount> existingAssets
     ) throws Exception {
-        Map<String, List<Map<String, FieldValue>>> records = XiaoxingObjectBoxReader.read(lmdbBytes);
-        return parseRecords(records, expenseCategories, incomeCategories, subCategoryMap, existingAssets);
+        XiaoxingObjectBoxReader.Database db = XiaoxingObjectBoxReader.readAll(lmdbBytes);
+        return parseRecords(db.records, db.relations, expenseCategories, incomeCategories, subCategoryMap, existingAssets);
     }
 
     public static BackupData parseRecords(
@@ -96,8 +111,20 @@ public final class XiaoxingBackupImportParser {
             Map<String, List<String>> subCategoryMap,
             List<AssetAccount> existingAssets
     ) {
+        return parseRecords(records, new ArrayList<RelationRow>(),
+                expenseCategories, incomeCategories, subCategoryMap, existingAssets);
+    }
+
+    public static BackupData parseRecords(
+            Map<String, List<Map<String, FieldValue>>> records,
+            List<RelationRow> relations,
+            List<String> expenseCategories,
+            List<String> incomeCategories,
+            Map<String, List<String>> subCategoryMap,
+            List<AssetAccount> existingAssets
+    ) {
         XiaoxingBackupImportParser parser = new XiaoxingBackupImportParser(
-                records, expenseCategories, incomeCategories, subCategoryMap, existingAssets
+                records, relations, expenseCategories, incomeCategories, subCategoryMap, existingAssets
         );
         return parser.parse();
     }
@@ -105,6 +132,7 @@ public final class XiaoxingBackupImportParser {
     private BackupData parse() {
         currencySymbolById.put(0, "¥");
         loadReferenceMaps();
+        buildDetailTagIndex();
 
         List<Map<String, FieldValue>> activeDetails = new ArrayList<>();
         for (Map<String, FieldValue> detail : rows("DetailEntity")) {
@@ -119,11 +147,14 @@ public final class XiaoxingBackupImportParser {
         for (Map<String, FieldValue> detail : activeDetails) {
             importDetail(detail);
         }
+        importRecurringRules();
 
         BackupData data = new BackupData(transactions, newAssets);
         data.expenseCategories = expCats;
         data.incomeCategories = incCats;
         data.subCategoryMap = subCatMap;
+        data.importedBudget = parseImportedBudget();
+        data.recurringRules = recurringRules;
         return data;
     }
 
@@ -138,7 +169,11 @@ public final class XiaoxingBackupImportParser {
         }
         for (Map<String, FieldValue> row : rows("AccountBookEntity")) {
             long id = asLong(row, "id");
-            if (id > 0) bookRowsById.put(id, row);
+            if (id > 0) {
+                bookRowsById.put(id, row);
+                hasBookRows = true;
+                if (!asBool(row, "isDelete")) activeBookIds.add(id);
+            }
         }
         for (Map<String, FieldValue> row : rows("TypeEntity")) {
             long id = asLong(row, "id");
@@ -160,6 +195,11 @@ public final class XiaoxingBackupImportParser {
             String code = cleanText(asString(row, "code"));
             String name = cleanText(asString(row, "name"));
             currencySymbolById.put(id, currencyCodeToSymbol(code, name));
+        }
+        for (Map<String, FieldValue> row : rows("TagEntity")) {
+            long id = asLong(row, "id");
+            String name = cleanText(asString(row, "name"));
+            if (id > 0 && !name.isEmpty()) tagNameById.put(id, name);
         }
     }
 
@@ -313,7 +353,7 @@ public final class XiaoxingBackupImportParser {
                 ? asDouble(detail, "amount")
                 : asDouble(detail, "currencyAmount");
         String currencySymbol = currencySymbolById.getOrDefault(currencyId, "¥");
-        String tags = encodeTags(asString(detail, "tagName"));
+        String tags = buildDetailTags(detail);
         String baseRemark = normalizeRemark(asString(detail, "remark"));
         boolean excludeFromStats = asBool(detail, "isNotInclude");
         boolean excludeFromBudget = asBool(detail, "isReimbursement");
@@ -687,9 +727,14 @@ public final class XiaoxingBackupImportParser {
     private static String encodeTags(String raw) {
         String s = cleanText(raw);
         if (s.isEmpty()) return "";
+        return encodeTagNames(Arrays.asList(s.split("[，,、;；]+")));
+    }
+
+    private static String encodeTagNames(List<String> names) {
+        if (names == null || names.isEmpty()) return "";
         LinkedHashSet<String> tags = new LinkedHashSet<>();
-        for (String part : s.split("[，,、;；]+")) {
-            String tag = part.trim();
+        for (String part : names) {
+            String tag = cleanText(part);
             while (tag.startsWith("#")) tag = tag.substring(1).trim();
             if (tag.isEmpty()) continue;
             if (tag.length() > 16) tag = tag.substring(0, 16);
@@ -697,6 +742,291 @@ public final class XiaoxingBackupImportParser {
             if (tags.size() >= 5) break;
         }
         return String.join(",", tags);
+    }
+
+    private void buildDetailTagIndex() {
+        for (RelationRow rel : relations) {
+            // ObjectBox RelationInfo relationId=5 对应 DetailEntity.tags <-> TagEntity.tags
+            if (rel.relationId != 5) continue;
+            long detailId = rel.inverse ? rel.targetId : rel.sourceId;
+            long tagId = rel.inverse ? rel.sourceId : rel.targetId;
+            detailTagIds.computeIfAbsent(detailId, k -> new LinkedHashSet<>()).add(tagId);
+        }
+    }
+
+    private String buildDetailTags(Map<String, FieldValue> detail) {
+        long detailId = asLong(detail, "id");
+        Set<Long> ids = detailTagIds.get(detailId);
+        if (ids != null && !ids.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (Long id : ids) {
+                String name = tagNameById.get(id);
+                if (name != null && !name.isEmpty()) names.add(name);
+            }
+            if (!names.isEmpty()) return encodeTagNames(names);
+        }
+        return encodeTags(asString(detail, "tagName"));
+    }
+
+    private BackupData.ImportedBudget parseImportedBudget() {
+        List<Map<String, FieldValue>> items = rows("BudgetItemEntity");
+        if (items.isEmpty()) return null;
+        Map<Integer, Map<String, FieldValue>> chosen = new HashMap<>();
+        Map<Integer, Integer> chosenScore = new HashMap<>();
+        for (Map<String, FieldValue> row : items) {
+            if (asBool(row, "isHide")) continue;
+            if (asInt(row, "detailType") != 0) continue; // 仅导入支出预算
+            if (!asBool(row, "isRepeat")) continue; // Tally 预算为长期规则
+            long bookId = asLong(row, "bookId");
+            if (hasBookRows && bookId > 0 && !activeBookIds.contains(bookId)) continue;
+            int type = asInt(row, "type"); // 0=月 1=年 2=周
+            if (type < 0 || type > 2) continue;
+            double amount = asDouble(row, "amount");
+            if (!Double.isFinite(amount) || amount <= 0.004) continue;
+            int score = (asBool(row, "isDefault") ? 2 : 0) + (asBool(row, "showHome") ? 1 : 0);
+            Integer prevScore = chosenScore.get(type);
+            if (prevScore == null || score > prevScore) {
+                chosen.put(type, row);
+                chosenScore.put(type, score);
+            }
+        }
+        if (chosen.isEmpty()) return null;
+        BackupData.ImportedBudget budget = new BackupData.ImportedBudget();
+        boolean any = false;
+        for (Map.Entry<Integer, Map<String, FieldValue>> entry : chosen.entrySet()) {
+            Map<String, FieldValue> row = entry.getValue();
+            double amount = asDouble(row, "amount");
+            int type = entry.getKey();
+            if (type == 0) {
+                budget.hasMonthly = true;
+                budget.monthly = amount;
+                any = true;
+            } else if (type == 1) {
+                budget.hasYearly = true;
+                budget.yearly = amount;
+                any = true;
+            } else if (type == 2) {
+                budget.hasWeekly = true;
+                budget.weekly = amount;
+                any = true;
+            }
+            long start = asLong(row, "startDate");
+            if (start > 0 && (budget.startTime <= 0 || start < budget.startTime)) {
+                budget.startTime = start;
+            }
+        }
+        return any ? budget : null;
+    }
+
+    private static final class CyclePeriod {
+        final String unit;
+        final int interval;
+
+        CyclePeriod(String unit, int interval) {
+            this.unit = unit;
+            this.interval = interval;
+        }
+    }
+
+    private void importRecurringRules() {
+        for (Map<String, FieldValue> row : rows("CycleEntity")) {
+            if (asInt(row, "cycleType") != 0) continue; // 仅普通周期记账规则；分期/还款计划不映射为周期规则
+            if (asBool(row, "error")) continue;
+            long bookId = asLong(row, "bookId");
+            if (hasBookRows && bookId > 0 && !activeBookIds.contains(bookId)) continue;
+            if (isCycleEnded(row)) continue;
+            String dataJson = asString(row, "data");
+            if (dataJson == null || dataJson.trim().isEmpty()) continue;
+            JsonObject data;
+            try {
+                JsonElement parsed = JsonParser.parseString(dataJson);
+                if (!parsed.isJsonObject()) continue;
+                data = parsed.getAsJsonObject();
+            } catch (Exception ignored) {
+                continue;
+            }
+            int detailType = jsonInt(data, 0, "detailType", "b");
+            if (detailType != 0 && detailType != 1) continue;
+            long bookIdFromData = jsonLong(data, bookId, "accountBookId", "m");
+            int bookCurrency = 0;
+            Map<String, FieldValue> bookRow = bookRowsById.get(bookId);
+            if (bookRow == null) bookRow = bookRowsById.get(bookIdFromData);
+            if (bookRow != null) bookCurrency = asInt(bookRow, "currency");
+            int currencyId = jsonInt(data, 0, "currency", "h");
+            double gross = jsonDouble(data, 0, "amount", "g");
+            double currencyAmount = jsonDouble(data, 0, "currencyAmount", "q");
+            double amount = currencyId == bookCurrency
+                    ? (Math.abs(gross) > 0.0001 ? gross : currencyAmount)
+                    : (Math.abs(currencyAmount) > 0.0001 ? currencyAmount : gross);
+            amount = Math.abs(amount);
+            if (!Double.isFinite(amount) || amount <= 0.004) continue;
+
+            long typeId = jsonLong(data, 0, "typeId", "c");
+            long itemTypeId = jsonLong(data, 0, "itemTypeId", "d");
+            String typeName = cleanText(typeNameById.get(typeId));
+            String itemTypeName = cleanText(itemTypeNameById.get(itemTypeId));
+            String category;
+            String subCategory = "";
+            if (detailType == 0) {
+                category = typeName.isEmpty() ? "其他" : typeName;
+                subCategory = itemTypeName;
+                if (!subCategory.isEmpty() && subCategory.equals(category)) subCategory = "";
+                ensureCategory(expCats, subCatMap, category, subCategory);
+            } else {
+                if (typeName.isEmpty() || "收入".equals(typeName) || "其它".equals(typeName) || "其他".equals(typeName)) {
+                    category = itemTypeName.isEmpty() ? "其他收入" : itemTypeName;
+                } else {
+                    category = typeName;
+                    subCategory = itemTypeName;
+                }
+                if (!subCategory.isEmpty() && subCategory.equals(category)) subCategory = "";
+                ensureCategory(incCats, subCatMap, category, subCategory);
+            }
+
+            CyclePeriod period = resolveCyclePeriod(row);
+            if (period == null) continue;
+            long rawStart = asLong(row, "nextCreateTime");
+            if (rawStart <= 0L) rawStart = asLong(row, "startTime");
+            if (rawStart <= 0L) continue;
+            int endMode = asInt(row, "endMode");
+            long endDate = 0L;
+            if (endMode == 1) {
+                endDate = asLong(row, "endTime");
+            } else if (endMode == 2) {
+                int total = asInt(row, "executeCount");
+                int done = asInt(row, "addCount");
+                int remaining = total - done;
+                if (remaining <= 0) continue;
+                endDate = advanceCycleEndTime(rawStart, period.unit, period.interval, remaining - 1);
+            }
+
+            long sourceAccountId = jsonLong(data, asLong(row, "accountId"), "accountId", "e");
+            String remark = normalizeRemark(jsonString(data, null, "remark", "l"));
+            String note = remark;
+            int cycleTypeRaw = asInt(row, "type");
+            if (cycleTypeRaw == 6 || cycleTypeRaw == 7) {
+                String suffix = "(小星自动顺延工作日规则，Tally按每日近似)";
+                note = note.isEmpty() ? suffix : note + " " + suffix;
+            }
+
+            RecurringRule rule = new RecurringRule();
+            rule.type = detailType;
+            rule.amount = amount;
+            rule.currencySymbol = currencySymbolById.getOrDefault(currencyId, "¥");
+            rule.category = category;
+            rule.subCategory = subCategory;
+            rule.assetId = tallyAccountId(sourceAccountId);
+            rule.periodUnit = period.unit;
+            rule.periodInterval = period.interval;
+            rule.startDate = rawStart;
+            rule.endDate = endDate;
+            rule.triggerTime = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(rawStart));
+            rule.note = note;
+            rule.isEnabled = !asBool(row, "isPause");
+            rule.createTime = System.currentTimeMillis();
+            recurringRules.add(rule);
+        }
+    }
+
+    private boolean isCycleEnded(Map<String, FieldValue> row) {
+        int endMode = asInt(row, "endMode");
+        if (endMode == 0) return false;
+        if (endMode == 2) return asInt(row, "addCount") >= asInt(row, "executeCount");
+        long endTime = asLong(row, "endTime");
+        long next = asLong(row, "nextCreateTime");
+        return endTime > 0L && next > 0L && next > endTime;
+    }
+
+    private static CyclePeriod resolveCyclePeriod(Map<String, FieldValue> row) {
+        int type = asInt(row, "type");
+        switch (type) {
+            case 0: return new CyclePeriod("DAY", 1);
+            case 1: return new CyclePeriod("WEEK", 1);
+            case 2: return new CyclePeriod("MONTH", 1);
+            case 3: return new CyclePeriod("MONTH", 3);
+            case 4: return new CyclePeriod("YEAR", 1);
+            case 5: return new CyclePeriod("DAY", Math.max(1, asInt(row, "num")));
+            case 6:
+            case 7: return new CyclePeriod("DAY", 1);
+            default: return null;
+        }
+    }
+
+    private static long advanceCycleEndTime(long startMs, String unit, int interval, int steps) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(startMs);
+        int anchorDay = cal.get(Calendar.DAY_OF_MONTH);
+        for (int i = 0; i < steps; i++) {
+            if ("DAY".equals(unit)) {
+                cal.add(Calendar.DAY_OF_MONTH, interval);
+            } else if ("WEEK".equals(unit)) {
+                cal.add(Calendar.WEEK_OF_YEAR, interval);
+            } else if ("YEAR".equals(unit)) {
+                cal.add(Calendar.YEAR, interval);
+                int maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+                cal.set(Calendar.DAY_OF_MONTH, Math.min(anchorDay, maxDay));
+            } else {
+                cal.add(Calendar.MONTH, interval);
+                int maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+                cal.set(Calendar.DAY_OF_MONTH, Math.min(anchorDay, maxDay));
+            }
+        }
+        cal.set(Calendar.HOUR_OF_DAY, 23);
+        cal.set(Calendar.MINUTE, 59);
+        cal.set(Calendar.SECOND, 59);
+        cal.set(Calendar.MILLISECOND, 999);
+        return cal.getTimeInMillis();
+    }
+
+    private static JsonElement jsonField(JsonObject obj, String... keys) {
+        for (String key : keys) {
+            if (obj == null || key == null) continue;
+            if (obj.has(key)) {
+                JsonElement element = obj.get(key);
+                if (element != null && !element.isJsonNull()) return element;
+            }
+        }
+        return null;
+    }
+
+    private static int jsonInt(JsonObject obj, int fallback, String... keys) {
+        JsonElement element = jsonField(obj, keys);
+        if (element == null) return fallback;
+        try {
+            return element.getAsInt();
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private static long jsonLong(JsonObject obj, long fallback, String... keys) {
+        JsonElement element = jsonField(obj, keys);
+        if (element == null) return fallback;
+        try {
+            return element.getAsLong();
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private static double jsonDouble(JsonObject obj, double fallback, String... keys) {
+        JsonElement element = jsonField(obj, keys);
+        if (element == null) return fallback;
+        try {
+            return element.getAsDouble();
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private static String jsonString(JsonObject obj, String fallback, String... keys) {
+        JsonElement element = jsonField(obj, keys);
+        if (element == null) return fallback;
+        try {
+            return element.getAsString();
+        } catch (Exception ignored) {
+            return fallback;
+        }
     }
 
     private static String currencyCodeToSymbol(String code, String name) {

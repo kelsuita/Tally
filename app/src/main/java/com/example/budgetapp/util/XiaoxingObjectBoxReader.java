@@ -64,10 +64,38 @@ public final class XiaoxingObjectBoxReader {
         }
     }
 
+    public static final class RelationRow {
+        public final int relationId;
+        public final boolean inverse;
+        public final long sourceId;
+        public final long targetId;
+
+        public RelationRow(int relationId, boolean inverse, long sourceId, long targetId) {
+            this.relationId = relationId;
+            this.inverse = inverse;
+            this.sourceId = sourceId;
+            this.targetId = targetId;
+        }
+    }
+
+    public static final class Database {
+        public final Map<String, List<Map<String, FieldValue>>> records;
+        public final List<RelationRow> relations;
+
+        public Database(Map<String, List<Map<String, FieldValue>>> records, List<RelationRow> relations) {
+            this.records = records;
+            this.relations = relations;
+        }
+    }
+
     private XiaoxingObjectBoxReader() {
     }
 
     public static Map<String, List<Map<String, FieldValue>>> read(byte[] lmdbBytes) throws Exception {
+        return readAll(lmdbBytes).records;
+    }
+
+    public static Database readAll(byte[] lmdbBytes) throws Exception {
         List<XiaoxingLmdbReader.Entry> entries = XiaoxingLmdbReader.read(lmdbBytes);
         Map<Long, EntityDef> schema = readModel(entries);
         if (schema.isEmpty()) {
@@ -78,8 +106,20 @@ public final class XiaoxingObjectBoxReader {
         for (EntityDef entity : schema.values()) {
             records.put(entity.name, new ArrayList<>());
         }
+        List<RelationRow> relations = new ArrayList<>();
 
         for (XiaoxingLmdbReader.Entry entry : entries) {
+            if (entry.key.length == 12) {
+                long prefix = readU32BE(entry.key, 0);
+                if ((prefix & 0xFF000000L) == 0x08000000L) {
+                    int relationId = (int) ((prefix & 0x00FFFFFFL) >>> 2);
+                    boolean inverse = (prefix & 2L) != 0;
+                    long sourceId = readU32BE(entry.key, 4);
+                    long targetId = readU32BE(entry.key, 8);
+                    relations.add(new RelationRow(relationId, inverse, sourceId, targetId));
+                }
+                continue;
+            }
             if (entry.key.length != 8) continue;
             long prefix = readU32BE(entry.key, 0);
             if ((prefix & 0xFF000000L) != 0x18000000L || (prefix % 4L) != 0L) continue;
@@ -98,7 +138,7 @@ public final class XiaoxingObjectBoxReader {
             }
             records.computeIfAbsent(entity.name, k -> new ArrayList<>()).add(row);
         }
-        return records;
+        return new Database(records, relations);
     }
 
     private static Map<Long, EntityDef> readModel(List<XiaoxingLmdbReader.Entry> entries) {

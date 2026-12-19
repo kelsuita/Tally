@@ -178,7 +178,7 @@ private sealed interface ActiveModal {
     data class AssetEditor(val editingAsset: AssetAccount? = null) : ActiveModal
     data object AssetTransfer : ActiveModal
     data class BigItemEditor(val editingItem: BigItem? = null) : ActiveModal
-    data class BudgetSetting(val month: YearMonth = YearMonth.now()) : ActiveModal
+    data class BudgetSetting(val month: YearMonth = YearMonth.now(), val period: com.example.budgetapp.util.MonthlyBudget.Period = com.example.budgetapp.util.MonthlyBudget.Period.MONTH) : ActiveModal
     data class GoalEditor(val editingGoal: Goal? = null) : ActiveModal
     data class QuickReimburse(val tx: Transaction) : ActiveModal
 }
@@ -523,6 +523,23 @@ private fun TallyShell(
     val selection = rememberSelectionCoordinator(pagerState, navItems.size)
     var barInteracting by remember { mutableStateOf(false) }
     var budgetRevision by remember { mutableIntStateOf(0) }
+    val budgetPrefs = remember(appContext) { appContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
+    DisposableEffect(budgetPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key != null && (
+                    key.startsWith("budget_") || key == "monthly_budget" || key == "daily_budget" ||
+                        key == "weekly_budget" || key == "yearly_budget" ||
+                        key == "is_budget_enabled" || key == "is_detailed_budget_enabled" ||
+                        key == "is_daily_budget_enabled" || key == "is_weekly_budget_enabled" ||
+                        key == "is_yearly_budget_enabled"
+                    )
+            ) {
+                budgetRevision++
+            }
+        }
+        budgetPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { budgetPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     var activeModal by remember { mutableStateOf<ActiveModal?>(null) }
     var lastRecordModal by remember { mutableStateOf(ActiveModal.RecordEditor()) }
@@ -735,8 +752,8 @@ private fun TallyShell(
                                 pendingReimburse = pendingReimburse,
                                 budgetRevision = budgetRevision,
                                 bottomClearance = bottomBarClearance,
-                                onOpenBudgetSettings = { month ->
-                                    val m = ActiveModal.BudgetSetting(month)
+                                onOpenBudgetSettings = { month, period ->
+                                    val m = ActiveModal.BudgetSetting(month, period)
                                     lastBudgetModal = m
                                     activeModal = m
                                 },
@@ -877,6 +894,7 @@ private fun TallyShell(
             BudgetSettingSheet(
                 show = activeModal is ActiveModal.BudgetSetting,
                 month = lastBudgetModal.month,
+                initialPeriod = lastBudgetModal.period,
                 onDismiss = { activeModal = null },
                 onSaved = { budgetRevision++ },
                 onMessage = showMessage,

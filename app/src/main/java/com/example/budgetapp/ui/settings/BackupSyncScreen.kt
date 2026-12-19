@@ -205,6 +205,10 @@ fun BackupSyncScreen(
                         CategoryManager.saveSubCategories(context, parent, subs)
                     }
                 }
+                com.example.budgetapp.util.MonthlyBudget.applyImportedBudget(
+                    context.applicationContext,
+                    data.importedBudget,
+                )
                 WidgetUtils.updateAllWidgets(context.applicationContext)
                 txCount to assetCount
             } finally {
