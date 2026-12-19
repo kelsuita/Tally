@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun CategorySettingsScreen(
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -106,6 +107,7 @@ fun CategorySettingsScreen(
     TallySecondaryScaffold(
         title = "分类预设管理",
         onBack = onBack,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         actions = {
             SecondaryTopBarIcon(
@@ -294,52 +296,52 @@ fun CategorySettingsScreen(
         }
         Spacer(Modifier.height(8.dp))
 
-        SmallTitle(text = "分类选项")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
-            SwitchPreference(
-                title = "启用二级分类",
-                summary = "开启后点击分类可展开管理子分类",
-                checked = subCatEnabled,
-                onCheckedChange = {
-                    subCatEnabled = it
-                    CategoryManager.setSubCategoryEnabled(context, it)
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "详细分类显示",
-                checked = detailedEnabled,
-                onCheckedChange = {
-                    detailedEnabled = it
-                    CategoryManager.setDetailedCategoryEnabled(context, it)
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "预设分类开关",
-                summary = "开启系统内置推荐分类体系",
-                checked = presetEnabled,
-                onCheckedChange = {
-                    presetEnabled = it
-                    CategoryManager.setPresetCategoryEnabled(context, it)
-                    reloadCategories()
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "隐藏自定义分类入口",
-                checked = hideCustom,
-                onCheckedChange = {
-                    hideCustom = it
-                    CategoryManager.setCustomCategoryHidden(context, it)
-                    reloadCategories()
-                },
-            )
+        CardSection(title = "分类选项") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp)
+                    .preferenceFlashTarget("分类预设管理"),
+                cornerRadius = AppCardRadius,
+            ) {
+                SwitchPreference(
+                    title = "启用二级分类",
+                    summary = "开启后点击分类可展开管理子分类",
+                    checked = subCatEnabled,
+                    onCheckedChange = {
+                        subCatEnabled = it
+                        CategoryManager.setSubCategoryEnabled(context, it)
+                    },
+                )
+                SwitchPreference(
+                    title = "详细分类显示",
+                    checked = detailedEnabled,
+                    onCheckedChange = {
+                        detailedEnabled = it
+                        CategoryManager.setDetailedCategoryEnabled(context, it)
+                    },
+                )
+                SwitchPreference(
+                    title = "预设分类开关",
+                    summary = "开启系统内置推荐分类体系",
+                    checked = presetEnabled,
+                    onCheckedChange = {
+                        presetEnabled = it
+                        CategoryManager.setPresetCategoryEnabled(context, it)
+                        reloadCategories()
+                    },
+                )
+                SwitchPreference(
+                    title = "隐藏自定义分类入口",
+                    checked = hideCustom,
+                    onCheckedChange = {
+                        hideCustom = it
+                        CategoryManager.setCustomCategoryHidden(context, it)
+                        reloadCategories()
+                    },
+                )
+            }
         }
 
         val subCounts = remember(activeList.toList(), subRevision, subCatEnabled) {
@@ -352,6 +354,7 @@ fun CategorySettingsScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
+            cornerRadius = AppCardRadius,
         ) {
             activeList.forEachIndexed { idx, category ->
                 Row(

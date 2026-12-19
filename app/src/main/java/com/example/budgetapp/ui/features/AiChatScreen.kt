@@ -91,6 +91,7 @@ fun AiChatScreen(
     screenshotPath: String? = null,
     onBack: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -283,6 +284,7 @@ fun AiChatScreen(
         subtitle = if (isSending) "思考中..." else "",
         onBack = onBack,
         scrollBehavior = scrollBehavior,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         actions = {
             SecondaryTopBarIcon(

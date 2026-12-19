@@ -19,6 +19,9 @@ sealed interface TallyRoute : NavKey {
     data object AppearanceSettings : TallyRoute
 
     @Serializable
+    data object NavigationSettings : TallyRoute
+
+    @Serializable
     data object CategorySettings : TallyRoute
 
     @Serializable

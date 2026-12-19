@@ -54,6 +54,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun FinancialReportScreen(
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -100,6 +101,7 @@ fun FinancialReportScreen(
         title = "财务报告",
         subtitle = report?.periodTitle.orEmpty(),
         onBack = onBack,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
     ) { _ ->
         Column(modifier = Modifier.padding(horizontal = 12.dp)) {

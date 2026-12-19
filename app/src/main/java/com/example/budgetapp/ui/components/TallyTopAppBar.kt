@@ -34,6 +34,8 @@ fun TallyTopAppBar(
     pageBackground: Color = MiuixTheme.colorScheme.surface,
     backdrop: LayerBackdrop? = null,
     scrollBehavior: ScrollBehavior? = null,
+    isContentScrolled: Boolean? = null,
+    titleAlpha: () -> Float = { 1f },
     centerObstructionStart: Dp = 0.dp,
     contentModifier: Modifier = Modifier,
     navigationIcon: @Composable () -> Unit = {},
@@ -43,29 +45,50 @@ fun TallyTopAppBar(
     val effectiveExpandable = expandable && !isMiuixWideWindow()
     val activeGlass = glass && backdrop != null && blurEnabled
     if (activeGlass && scrollBehavior != null) {
-        GlassTopAppBar(
-            title = title,
-            subtitle = subtitle,
-            expandable = effectiveExpandable,
-            backdrop = backdrop as Backdrop,
-            progressiveBlur = true,
-            bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
-            scrollBehavior = scrollBehavior,
-            centerObstructionStart = centerObstructionStart,
-            contentModifier = contentModifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            bottomContent = bottomContent,
-        )
+        if (isContentScrolled != null) {
+            GlassTopAppBar(
+                title = title,
+                subtitle = subtitle,
+                expandable = effectiveExpandable,
+                backdrop = backdrop as Backdrop,
+                isContentScrolled = isContentScrolled,
+                progressiveBlur = true,
+                bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
+                scrollBehavior = scrollBehavior,
+                titleAlpha = titleAlpha,
+                centerObstructionStart = centerObstructionStart,
+                contentModifier = contentModifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                bottomContent = bottomContent,
+            )
+        } else {
+            GlassTopAppBar(
+                title = title,
+                subtitle = subtitle,
+                expandable = effectiveExpandable,
+                backdrop = backdrop as Backdrop,
+                progressiveBlur = true,
+                bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
+                scrollBehavior = scrollBehavior,
+                titleAlpha = titleAlpha,
+                centerObstructionStart = centerObstructionStart,
+                contentModifier = contentModifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                bottomContent = bottomContent,
+            )
+        }
     } else if (activeGlass) {
         GlassTopAppBar(
             title = title,
             subtitle = subtitle,
             expandable = false,
             backdrop = backdrop as Backdrop,
-            isContentScrolled = false,
+            isContentScrolled = isContentScrolled ?: false,
             progressiveBlur = true,
             bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
+            titleAlpha = titleAlpha,
             centerObstructionStart = centerObstructionStart,
             contentModifier = contentModifier,
             navigationIcon = navigationIcon,
@@ -86,12 +109,15 @@ fun TallyTopAppBar(
         } else {
             Modifier.background(pageBackground)
         }
+        val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
         TopAppBar(
             title = title,
             subtitle = subtitle,
             modifier = bgModifier.then(contentModifier),
             expandable = effectiveExpandable,
             color = Color.Transparent,
+            titleColor = titleColor,
+            largeTitleColor = titleColor,
             scrollBehavior = scrollBehavior,
             centerObstructionStart = centerObstructionStart,
             navigationIcon = navigationIcon,

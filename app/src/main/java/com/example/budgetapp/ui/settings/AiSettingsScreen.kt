@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun AiSettingsScreen(
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,6 +109,7 @@ fun AiSettingsScreen(
     TallySecondaryScaffold(
         title = "AI 模型与提示词",
         onBack = onBack,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         overlays = {
             TallyBottomSheet(
@@ -169,58 +171,63 @@ fun AiSettingsScreen(
             }
         },
     ) { _ ->
-        SmallTitle(text = "基础开关")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
-            SwitchPreference(
-                title = "启用 AI 智能记账",
-                checked = enabled,
-                onCheckedChange = {
-                    enabled = it
-                    saveConfig()
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "保存对话历史",
-                checked = saveHistory,
-                onCheckedChange = {
-                    saveHistory = it
-                    AiChatHistoryManager.setSaveHistoryEnabled(context, it)
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "显示预设快捷提问",
-                checked = showPresets,
-                onCheckedChange = {
-                    showPresets = it
-                    AiConfig.setShowPresetQuestionsEnabled(context, it)
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "AI 识别静默入账",
-                summary = "跳过二次确认，识别完成后直接记入账本",
-                checked = silentRecord,
-                onCheckedChange = {
-                    silentRecord = it
-                    AiConfig.setSilentAiRecordingEnabled(context, it)
-                },
-            )
+        CardSection(title = "基础开关") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
+            ) {
+                SwitchPreference(
+                    title = "启用 AI 智能记账",
+                    modifier = Modifier.preferenceFlashTarget("启用 AI 记账助手"),
+                    checked = enabled,
+                    onCheckedChange = {
+                        enabled = it
+                        saveConfig()
+                    },
+                )
+                SwitchPreference(
+                    title = "保存对话历史",
+                    modifier = Modifier.preferenceFlashTarget("保存对话历史"),
+                    checked = saveHistory,
+                    onCheckedChange = {
+                        saveHistory = it
+                        AiChatHistoryManager.setSaveHistoryEnabled(context, it)
+                    },
+                )
+                SwitchPreference(
+                    title = "显示预设快捷提问",
+                    modifier = Modifier.preferenceFlashTarget("显示预设提问"),
+                    checked = showPresets,
+                    onCheckedChange = {
+                        showPresets = it
+                        AiConfig.setShowPresetQuestionsEnabled(context, it)
+                    },
+                )
+                SwitchPreference(
+                    title = "AI 识别静默入账",
+                    modifier = Modifier.preferenceFlashTarget("静默记账模式"),
+                    summary = "跳过二次确认，识别完成后直接记入账本",
+                    checked = silentRecord,
+                    onCheckedChange = {
+                        silentRecord = it
+                        AiConfig.setSilentAiRecordingEnabled(context, it)
+                    },
+                )
+            }
         }
 
-        SmallTitle(text = "接口与模型（OpenAI 兼容）")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
+        CardSection(title = "接口与模型（OpenAI 兼容）") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp)
+                    .preferenceFlashTarget("API 接口与模型配置"),
+                cornerRadius = AppCardRadius,
+            ) {
             Column(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -311,32 +318,37 @@ fun AiSettingsScreen(
                 }
             }
         }
-
-        SmallTitle(text = "自定义提示词")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
-            ArrowPreference(
-                title = "编辑自定义 System Prompt",
-                summary = if (hasCustomPrompt) "已启用自定义提示词" else "使用系统默认提示词",
-                onClick = {
-                    promptState.edit { replace(0, length, PromptManager.getCustomPrompt(context).orEmpty()) }
-                    showPromptSheet = true
-                },
-            )
         }
 
-        if (profiles.isNotEmpty()) {
-            SmallTitle(text = "已保存的模型预设")
+        CardSection(title = "自定义提示词") {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
             ) {
+                ArrowPreference(
+                    title = "编辑自定义 System Prompt",
+                    modifier = Modifier.preferenceFlashTarget("自定义提示词"),
+                    summary = if (hasCustomPrompt) "已启用自定义提示词" else "使用系统默认提示词",
+                    onClick = {
+                        promptState.edit { replace(0, length, PromptManager.getCustomPrompt(context).orEmpty()) }
+                        showPromptSheet = true
+                    },
+                )
+            }
+        }
+
+        if (profiles.isNotEmpty()) {
+            CardSection(title = "已保存的模型预设") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                    cornerRadius = AppCardRadius,
+                ) {
                 profiles.forEachIndexed { idx, p ->
                     Row(
                         modifier = Modifier
@@ -384,6 +396,7 @@ fun AiSettingsScreen(
                     if (idx < profiles.lastIndex) {
                         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     }
+                }
                 }
             }
         }

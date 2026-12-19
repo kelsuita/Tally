@@ -79,6 +79,7 @@ fun LedgerManagerScreen(
     viewModel: FinanceViewModel,
     onBack: () -> Unit,
     onOpenAaLedger: (Long) -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -109,6 +110,7 @@ fun LedgerManagerScreen(
     TallySecondaryScaffold(
         title = "多账本与 AA",
         onBack = onBack,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         overlays = {
             // 新建普通账本
@@ -230,9 +232,11 @@ fun LedgerManagerScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 12.dp),
+            cornerRadius = AppCardRadius,
         ) {
             SwitchPreference(
                 title = "启用多账本模式",
+                modifier = Modifier.preferenceFlashTarget("启用多账本模式"),
                 summary = "开启后可在记账主页顶部切换个人/旅行/工作等独立账本",
                 checked = multiEnabled,
                 onCheckedChange = {
@@ -349,7 +353,9 @@ fun LedgerManagerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
+                .padding(bottom = 12.dp)
+                .preferenceFlashTarget("AA 分账账本"),
+            cornerRadius = AppCardRadius,
         ) {
             if (aaLedgers.isEmpty()) {
                 Text(
@@ -395,13 +401,15 @@ fun LedgerManagerScreen(
             }
         }
 
-        SmallTitle(text = "AA 同步服务配置（可选）")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
+        CardSection(title = "AA 同步服务配置（可选）") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp)
+                    .preferenceFlashTarget("AA 同步服务配置"),
+                cornerRadius = AppCardRadius,
+            ) {
             Column(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -433,6 +441,7 @@ fun LedgerManagerScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -444,6 +453,7 @@ fun AaLedgerScreen(
     ledgerId: Long,
     viewModel: FinanceViewModel,
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -482,6 +492,7 @@ fun AaLedgerScreen(
         title = ledger?.name ?: "AA 账本",
         subtitle = "${members.size} 位成员 · ${expenses.size} 笔消费",
         onBack = onBack,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         overlays = {
             TallyDialog(

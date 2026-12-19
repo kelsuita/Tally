@@ -81,6 +81,7 @@ private val THIRD_PARTY_SOURCES = listOf(
 fun BackupSyncScreen(
     viewModel: FinanceViewModel,
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -306,6 +307,7 @@ fun BackupSyncScreen(
         title = "备份与同步",
         subtitle = if (isBusy) "正在处理..." else "",
         onBack = onBack,
+        showBackButton = showBackButton,
         snackbarHostState = snackbarHostState,
         overlays = {
             // 第三方账单源选择抽屉
@@ -455,74 +457,77 @@ fun BackupSyncScreen(
             )
         },
     ) { _ ->
-        SmallTitle(text = "本地备份与导出")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
-            ArrowPreference(
-                title = "导出完整 ZIP 备份",
-                summary = "包含全量账单、资产账户、储蓄目标及配置",
-                enabled = !isBusy,
-                onClick = { exportZipLauncher.launch("tally_backup_${todayTag()}.zip") },
-            )
-            HorizontalDivider()
-            ArrowPreference(
-                title = "从 ZIP 备份恢复",
-                summary = "用本地备份包完整替换当前数据",
-                enabled = !isBusy,
-                onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
-            )
-            HorizontalDivider()
-            ArrowPreference(
-                title = "导出 CSV 表格（Excel 可直接打开）",
-                summary = "UTF-8 CSV 格式，便于电脑查看与归档",
-                enabled = !isBusy,
-                onClick = { exportExcelLauncher.launch("tally_export_${todayTag()}.csv") },
-            )
-            HorizontalDivider()
-            ArrowPreference(
-                title = "导入 CSV 表格",
-                enabled = !isBusy,
-                onClick = { importExcelLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) },
-            )
-            HorizontalDivider()
-            ArrowPreference(
-                title = "导入第三方账单",
-                summary = "支持微信、支付宝、一木、蜜蜂、小米、斐芽、卡皮等",
-                enabled = !isBusy,
-                onClick = { showImportPicker = true },
-            )
+        CardSection(title = "本地备份与导出") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
+            ) {
+                ArrowPreference(
+                    title = "导出完整 ZIP 备份",
+                    modifier = Modifier.preferenceFlashTarget("导出本地备份（ZIP）"),
+                    summary = "包含全量账单、资产账户、储蓄目标及配置",
+                    enabled = !isBusy,
+                    onClick = { exportZipLauncher.launch("tally_backup_${todayTag()}.zip") },
+                )
+                ArrowPreference(
+                    title = "从 ZIP 备份恢复",
+                    modifier = Modifier.preferenceFlashTarget("从 ZIP 备份恢复"),
+                    summary = "用本地备份包完整替换当前数据",
+                    enabled = !isBusy,
+                    onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                )
+                ArrowPreference(
+                    title = "导出 CSV 表格（Excel 可直接打开）",
+                    modifier = Modifier.preferenceFlashTarget("导出 Excel / CSV 账单"),
+                    summary = "UTF-8 CSV 格式，便于电脑查看与归档",
+                    enabled = !isBusy,
+                    onClick = { exportExcelLauncher.launch("tally_export_${todayTag()}.csv") },
+                )
+                ArrowPreference(
+                    title = "导入 CSV 表格",
+                    enabled = !isBusy,
+                    onClick = { importExcelLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) },
+                )
+                ArrowPreference(
+                    title = "导入第三方账单",
+                    modifier = Modifier.preferenceFlashTarget("导入第三方账单"),
+                    summary = "支持微信、支付宝、一木、蜜蜂、小米、斐芽、卡皮等",
+                    enabled = !isBusy,
+                    onClick = { showImportPicker = true },
+                )
+            }
         }
 
-        SmallTitle(text = "WebDAV 云端同步")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
-            SwitchPreference(
-                title = "自动云端同步",
-                summary = if (lastBackupTime > 0L) {
-                    "上次备份：${formatDateTime(lastBackupTime)}"
-                } else {
-                    "数据变更后在后台静默上传"
-                },
-                checked = autoSync,
-                onCheckedChange = {
-                    autoSync = it
-                    webdavPrefs.edit()
-                        .putBoolean("webdav_auto_sync", it)
-                        .putString("webdav_url", urlState.text.toString().trim())
-                        .putString("webdav_username", userState.text.toString().trim())
-                        .putString("webdav_password", pwdState.text.toString())
-                        .apply()
-                },
-            )
-            HorizontalDivider()
+        CardSection(title = "WebDAV 云端同步") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
+            ) {
+                SwitchPreference(
+                    title = "自动云端同步",
+                    modifier = Modifier.preferenceFlashTarget("WebDAV 自动同步"),
+                    summary = if (lastBackupTime > 0L) {
+                        "上次备份：${formatDateTime(lastBackupTime)}"
+                    } else {
+                        "数据变更后在后台静默上传"
+                    },
+                    checked = autoSync,
+                    onCheckedChange = {
+                        autoSync = it
+                        webdavPrefs.edit()
+                            .putBoolean("webdav_auto_sync", it)
+                            .putString("webdav_url", urlState.text.toString().trim())
+                            .putString("webdav_username", userState.text.toString().trim())
+                            .putString("webdav_password", pwdState.text.toString())
+                            .apply()
+                    },
+                )
             Column(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -637,39 +642,43 @@ fun BackupSyncScreen(
                 }
             }
         }
+        }
 
-        SmallTitle(text = "数据维护")
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = 12.dp),
-        ) {
-            ArrowPreference(
-                title = "重复账单扫描与清理",
-                summary = "检测相同收支类型、金额且 10 分钟内重复的账单",
-                enabled = !isBusy,
-                onClick = {
-                    scope.launch {
-                        isBusy = true
-                        val groups = withContext(Dispatchers.IO) {
-                            runCatching { TransactionDedupEngine.scanDuplicateGroupsSync(context, 365, 10L * 60_000L) }
-                                .getOrDefault(emptyList())
+        CardSection(title = "数据维护") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
+            ) {
+                ArrowPreference(
+                    title = "重复账单扫描与清理",
+                    modifier = Modifier.preferenceFlashTarget("重复账单检测与清理"),
+                    summary = "检测相同收支类型、金额且 10 分钟内重复的账单",
+                    enabled = !isBusy,
+                    onClick = {
+                        scope.launch {
+                            isBusy = true
+                            val groups = withContext(Dispatchers.IO) {
+                                runCatching { TransactionDedupEngine.scanDuplicateGroupsSync(context, 365, 10L * 60_000L) }
+                                    .getOrDefault(emptyList())
+                            }
+                            isBusy = false
+                            duplicateGroups = groups
+                            showDedupSheet = true
                         }
-                        isBusy = false
-                        duplicateGroups = groups
-                        showDedupSheet = true
-                    }
-                },
-            )
-            HorizontalDivider()
-            SwitchPreference(
-                title = "演示模式",
-                summary = "使用示例账单预览界面（开启或关闭会自动备份/恢复真实数据）",
-                checked = demoMode,
-                enabled = !isBusy,
-                onCheckedChange = { showDemoConfirm = true },
-            )
+                    },
+                )
+                SwitchPreference(
+                    title = "演示模式",
+                    modifier = Modifier.preferenceFlashTarget("演示数据模式"),
+                    summary = "使用示例账单预览界面（开启或关闭会自动备份/恢复真实数据）",
+                    checked = demoMode,
+                    enabled = !isBusy,
+                    onCheckedChange = { showDemoConfirm = true },
+                )
+            }
         }
     }
 }
