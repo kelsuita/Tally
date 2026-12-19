@@ -89,6 +89,7 @@ fun StatsPage(
     assets: List<AssetAccount>,
     bottomClearance: Dp,
     onEditRecord: (Transaction) -> Unit,
+    onOpenReport: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -243,6 +244,11 @@ fun StatsPage(
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    TopBarActionButton(
+                        icon = TallyIcons.Notes,
+                        contentDescription = "财务报告",
+                        onClick = onOpenReport,
+                    )
                     TopBarActionButton(
                         icon = TallyIcons.Settings,
                         contentDescription = "设置",

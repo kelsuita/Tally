@@ -78,6 +78,8 @@ import com.example.budgetapp.ui.editors.BudgetSettingSheet
 import com.example.budgetapp.ui.editors.GoalEditorSheet
 import com.example.budgetapp.ui.editors.QuickReimburseDialog
 import com.example.budgetapp.ui.editors.RecordEditorSheet
+import com.example.budgetapp.ui.features.AiChatScreen
+import com.example.budgetapp.ui.features.FinancialReportScreen
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.navigation.TallyRoute
 import com.example.budgetapp.ui.pages.AssetsPage
@@ -86,6 +88,14 @@ import com.example.budgetapp.ui.pages.DetailsPage
 import com.example.budgetapp.ui.pages.RecordPage
 import com.example.budgetapp.ui.pages.StatsPage
 import com.example.budgetapp.ui.pages.TopBarActionButton
+import com.example.budgetapp.ui.settings.AaLedgerScreen
+import com.example.budgetapp.ui.settings.AboutScreen
+import com.example.budgetapp.ui.settings.AiSettingsScreen
+import com.example.budgetapp.ui.settings.AutomationSettingsScreen
+import com.example.budgetapp.ui.settings.BackupSyncScreen
+import com.example.budgetapp.ui.settings.CategorySettingsScreen
+import com.example.budgetapp.ui.settings.LedgerManagerScreen
+import com.example.budgetapp.ui.settings.SecuritySettingsScreen
 import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalIsDarkTheme
@@ -182,13 +192,22 @@ fun TallyApp(
     }
 
     LaunchedEffect(requestedRoute) {
-        if (requestedRoute != null && requestedRoute in listOf(TallyRoute.Settings, TallyRoute.AppearanceSettings)) {
+        if (requestedRoute != null) {
             if (backStack.lastOrNull() != requestedRoute) {
                 backStack.add(requestedRoute)
             }
             onConsumeRequestedRoute()
-        } else if (requestedRoute != null) {
-            onConsumeRequestedRoute()
+        }
+    }
+
+    val pushRoute: (TallyRoute) -> Unit = { route ->
+        if (backStack.lastOrNull() != route) {
+            backStack.add(route)
+        }
+    }
+    val popRoute: () -> Unit = {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
         }
     }
 
@@ -219,29 +238,67 @@ fun TallyApp(
                     onConsumeRequestedTab = onConsumeRequestedTab,
                     quickRecordRequested = quickRecordRequested,
                     onConsumeQuickRecord = onConsumeQuickRecord,
-                    onOpenSettings = {
-                        if (backStack.lastOrNull() != TallyRoute.Settings) {
-                            backStack.add(TallyRoute.Settings)
-                        }
-                    },
+                    onOpenSettings = { pushRoute(TallyRoute.Settings) },
+                    onNavigate = pushRoute,
                 )
             }
             entry<TallyRoute.Settings>(swipeDismiss = swipeDismiss) {
                 SettingsScreen(
-                    onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                    onOpenAppearance = {
-                        if (backStack.lastOrNull() != TallyRoute.AppearanceSettings) {
-                            backStack.add(TallyRoute.AppearanceSettings)
-                        }
-                    },
+                    onBack = popRoute,
+                    onNavigate = pushRoute,
                 )
             }
             entry<TallyRoute.AppearanceSettings>(swipeDismiss = swipeDismiss) {
                 AppearanceSettingsScreen(
                     appearance = appearance,
                     onUpdateAppearance = onUpdateAppearance,
-                    onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                    onBack = popRoute,
                 )
+            }
+            entry<TallyRoute.CategorySettings>(swipeDismiss = swipeDismiss) {
+                CategorySettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.LedgerManager>(swipeDismiss = swipeDismiss) {
+                LedgerManagerScreen(
+                    viewModel = viewModel,
+                    onBack = popRoute,
+                    onOpenAaLedger = { id -> pushRoute(TallyRoute.AaLedger(id)) },
+                )
+            }
+            entry<TallyRoute.AaLedger>(swipeDismiss = swipeDismiss) { route ->
+                AaLedgerScreen(
+                    ledgerId = route.ledgerId,
+                    viewModel = viewModel,
+                    onBack = popRoute,
+                )
+            }
+            entry<TallyRoute.BackupSync>(swipeDismiss = swipeDismiss) {
+                BackupSyncScreen(
+                    viewModel = viewModel,
+                    onBack = popRoute,
+                )
+            }
+            entry<TallyRoute.AutomationSettings>(swipeDismiss = swipeDismiss) {
+                AutomationSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.AiChat>(swipeDismiss = swipeDismiss) {
+                AiChatScreen(
+                    viewModel = viewModel,
+                    onBack = popRoute,
+                    onOpenAiSettings = { pushRoute(TallyRoute.AiSettings) },
+                )
+            }
+            entry<TallyRoute.AiSettings>(swipeDismiss = swipeDismiss) {
+                AiSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.FinancialReport>(swipeDismiss = swipeDismiss) {
+                FinancialReportScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.SecuritySettings>(swipeDismiss = swipeDismiss) {
+                SecuritySettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.About>(swipeDismiss = swipeDismiss) {
+                AboutScreen(onBack = popRoute)
             }
         }
 
@@ -263,6 +320,7 @@ private fun TallyShell(
     quickRecordRequested: Boolean,
     onConsumeQuickRecord: () -> Unit,
     onOpenSettings: () -> Unit,
+    onNavigate: (TallyRoute) -> Unit,
 ) {
     val pageBackground = LocalPageBackground.current
     val blurActive = LocalBlurActive.current
@@ -448,6 +506,7 @@ private fun TallyShell(
                                     lastRecordModal = m
                                     activeModal = m
                                 },
+                                onOpenAiChat = { onNavigate(TallyRoute.AiChat()) },
                                 onOpenSettings = onOpenSettings,
                             )
 
@@ -529,6 +588,7 @@ private fun TallyShell(
                                     lastRecordModal = m
                                     activeModal = m
                                 },
+                                onOpenReport = { onNavigate(TallyRoute.FinancialReport) },
                                 onOpenSettings = onOpenSettings,
                             )
                         }
@@ -633,7 +693,7 @@ private fun TallyShell(
 @Composable
 private fun SettingsScreen(
     onBack: () -> Unit,
-    onOpenAppearance: () -> Unit,
+    onNavigate: (TallyRoute) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val blurActive = LocalBlurActive.current
@@ -691,11 +751,11 @@ private fun SettingsScreen(
                                 tint = MiuixTheme.colorScheme.primary,
                             )
                         },
-                        onClick = onOpenAppearance,
+                        onClick = { onNavigate(TallyRoute.AppearanceSettings) },
                     )
                 }
 
-                SmallTitle(text = "即将迁移（Phase 3）")
+                SmallTitle(text = "账本与数据")
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -703,35 +763,82 @@ private fun SettingsScreen(
                         .padding(bottom = 12.dp),
                 ) {
                     ArrowPreference(
-                        title = "分类与多账本",
-                        summary = "收支分类、二级分类、多账本与 AA 记账",
-                        startAction = { Icon(TallyIcons.Tune, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        enabled = false,
-                        onClick = {},
+                        title = "分类预设管理",
+                        summary = "收支分类增删排序与二级分类管理",
+                        startAction = { Icon(TallyIcons.Tags, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.CategorySettings) },
+                    )
+                    HorizontalDivider()
+                    ArrowPreference(
+                        title = "多账本与 AA 记账",
+                        summary = "个人/旅行独立账本、多人 AA 分账与结算",
+                        startAction = { Icon(TallyIcons.Book, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.LedgerManager) },
+                    )
+                    HorizontalDivider()
+                    ArrowPreference(
+                        title = "财务月报与年报",
+                        summary = "收支画像、消费习惯亮点与 AI 点评",
+                        startAction = { Icon(TallyIcons.TabStats, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.FinancialReport) },
                     )
                     HorizontalDivider()
                     ArrowPreference(
                         title = "备份与 WebDAV 同步",
-                        summary = "ZIP/CSV 导入导出、云端自动同步",
+                        summary = "ZIP/Excel 导出恢复、第三方账单导入、重复清理",
                         startAction = { Icon(TallyIcons.Cloud, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        enabled = false,
-                        onClick = {},
+                        onClick = { onNavigate(TallyRoute.BackupSync) },
+                    )
+                }
+
+                SmallTitle(text = "智能与自动化")
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = "AI 记账助手",
+                        summary = "自然语言记账、识别草稿确认与账单问答",
+                        startAction = { Icon(TallyIcons.Notes, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.AiChat()) },
                     )
                     HorizontalDivider()
                     ArrowPreference(
-                        title = "自动化与 AI 记账",
-                        summary = "无障碍监听、小爱劫持、向量分类与 AI 对话",
+                        title = "AI 模型与提示词",
+                        summary = "OpenAI 兼容接口配置、模型预设与自定义 Prompt",
+                        startAction = { Icon(TallyIcons.Tune, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.AiSettings) },
+                    )
+                    HorizontalDivider()
+                    ArrowPreference(
+                        title = "无障碍、小爱与向量分类",
+                        summary = "自动记账监听、HyperOS 4 小爱劫持与离线 BGE",
                         startAction = { Icon(TallyIcons.Notifications, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        enabled = false,
-                        onClick = {},
+                        onClick = { onNavigate(TallyRoute.AutomationSettings) },
+                    )
+                }
+
+                SmallTitle(text = "安全与关于")
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = "安全锁与通用偏好",
+                        summary = "应用密码锁、生物识别、备注显示与支持币种",
+                        startAction = { Icon(TallyIcons.Security, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.SecuritySettings) },
                     )
                     HorizontalDivider()
                     ArrowPreference(
-                        title = "安全与隐私",
-                        summary = "应用锁、生物识别、关于与开源许可",
-                        startAction = { Icon(TallyIcons.Security, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        enabled = false,
-                        onClick = {},
+                        title = "关于柏芸记账",
+                        summary = "版本信息、包名与开源组件许可",
+                        startAction = { Icon(TallyIcons.Info, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                        onClick = { onNavigate(TallyRoute.About) },
                     )
                 }
             }

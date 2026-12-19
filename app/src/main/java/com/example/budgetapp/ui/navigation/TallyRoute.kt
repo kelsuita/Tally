@@ -18,10 +18,6 @@ sealed interface TallyRoute : NavKey {
     @Serializable
     data object AppearanceSettings : TallyRoute
 
-    // Phase 2/3 预留强类型路由
-    @Serializable
-    data class RecordEditor(val transactionId: Int = -1) : TallyRoute
-
     @Serializable
     data object CategorySettings : TallyRoute
 
@@ -29,7 +25,7 @@ sealed interface TallyRoute : NavKey {
     data object LedgerManager : TallyRoute
 
     @Serializable
-    data object AaLedger : TallyRoute
+    data class AaLedger(val ledgerId: Long) : TallyRoute
 
     @Serializable
     data object BackupSync : TallyRoute
@@ -44,22 +40,10 @@ sealed interface TallyRoute : NavKey {
     data object AiSettings : TallyRoute
 
     @Serializable
-    data class AssetEditor(val assetId: Int = -1) : TallyRoute
-
-    @Serializable
-    data object AssetTransfer : TallyRoute
-
-    @Serializable
     data object FinancialReport : TallyRoute
 
     @Serializable
-    data object Reimburse : TallyRoute
-
-    @Serializable
-    data object BigItems : TallyRoute
-
-    @Serializable
-    data object DebtLent : TallyRoute
+    data object SecuritySettings : TallyRoute
 
     @Serializable
     data object About : TallyRoute

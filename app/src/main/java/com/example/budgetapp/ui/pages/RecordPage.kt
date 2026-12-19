@@ -96,6 +96,7 @@ fun RecordPage(
     onSelectLedger: (Long) -> Unit,
     onAddRecord: (LocalDate) -> Unit,
     onEditRecord: (Transaction) -> Unit,
+    onOpenAiChat: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -198,6 +199,11 @@ fun RecordPage(
                             onClick = { showLedgerPicker = true },
                         )
                     }
+                    TopBarActionButton(
+                        icon = TallyIcons.Notes,
+                        contentDescription = "AI 记账助手",
+                        onClick = onOpenAiChat,
+                    )
                     TopBarActionButton(
                         icon = TallyIcons.Settings,
                         contentDescription = "设置",

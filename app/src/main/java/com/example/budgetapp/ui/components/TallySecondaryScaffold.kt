@@ -1,0 +1,193 @@
+package com.example.budgetapp.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.dp
+import com.example.budgetapp.ui.icons.TallyIcons
+import com.example.budgetapp.ui.theme.LocalBlurActive
+import com.example.budgetapp.ui.theme.LocalGlassActive
+import com.example.budgetapp.ui.theme.LocalPageBackdrop
+import com.example.budgetapp.ui.theme.LocalPageBackground
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+/**
+ * 二级页面统一 Scaffold 宿主：
+ * - 自带独立 LayerBackdrop（确保顶栏实时模糊且不自采样）
+ * - 自动提供 LocalPageBackdrop 与 LocalSnackbarHostState
+ * - 统一处理状态栏延伸、滚动回弹、触感与返回按钮
+ */
+@Composable
+fun TallySecondaryScaffold(
+    title: String,
+    subtitle: String = "",
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    actions: @Composable RowScope.() -> Unit = {},
+    scrollable: Boolean = true,
+    bottomBar: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.(PaddingValues) -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior()
+    val blurActive = LocalBlurActive.current
+    val glassActive = LocalGlassActive.current
+    val pageBackground = LocalPageBackground.current
+    val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val effectiveBackdrop = if (blurActive) backdrop else null
+
+    CompositionLocalProvider(
+        LocalPageBackdrop provides effectiveBackdrop,
+        LocalSnackbarHostState provides snackbarHostState,
+    ) {
+        Scaffold(
+            containerColor = pageBackground,
+            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            bottomBar = bottomBar,
+            topBar = {
+                TallyTopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    glass = glassActive,
+                    blurEnabled = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = effectiveBackdrop,
+                    scrollBehavior = if (scrollable) scrollBehavior else null,
+                    expandable = scrollable,
+                    navigationIcon = {
+                        SecondaryTopBarIcon(
+                            icon = TallyIcons.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                    actions = actions,
+                )
+            },
+        ) { innerPadding ->
+            val contentPadding = combineScrollPadding(innerPadding, extraBottom = 24.dp)
+            if (scrollable) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(backdrop)
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(rememberScrollState())
+                        .padding(contentPadding),
+                    content = { content(innerPadding) },
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(backdrop)
+                        .padding(innerPadding),
+                    content = { content(innerPadding) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SecondaryTopBarIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val glassActive = LocalGlassActive.current
+    val backdrop = LocalPageBackdrop.current
+    if (glassActive && backdrop != null) {
+        GlassIconButton(onClick = onClick) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+    } else {
+        IconButton(onClick = onClick) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 供需要自己管理 LazyColumn / 自定义滚动行为的二级页面使用的轻量 Scaffold 包装。
+ */
+@Composable
+fun TallySecondaryRawScaffold(
+    title: String,
+    subtitle: String = "",
+    onBack: () -> Unit,
+    scrollBehavior: ScrollBehavior,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues, Modifier) -> Unit,
+) {
+    val blurActive = LocalBlurActive.current
+    val glassActive = LocalGlassActive.current
+    val pageBackground = LocalPageBackground.current
+    val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val effectiveBackdrop = if (blurActive) backdrop else null
+
+    CompositionLocalProvider(
+        LocalPageBackdrop provides effectiveBackdrop,
+        LocalSnackbarHostState provides snackbarHostState,
+    ) {
+        Scaffold(
+            containerColor = pageBackground,
+            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            bottomBar = bottomBar,
+            topBar = {
+                TallyTopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    glass = glassActive,
+                    blurEnabled = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = effectiveBackdrop,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        SecondaryTopBarIcon(
+                            icon = TallyIcons.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
+                    actions = actions,
+                )
+            },
+        ) { innerPadding ->
+            content(innerPadding, Modifier.layerBackdrop(backdrop))
+        }
+    }
+}

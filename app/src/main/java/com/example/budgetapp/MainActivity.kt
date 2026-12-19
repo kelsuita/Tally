@@ -152,6 +152,15 @@ class MainActivity : FragmentActivity() {
                 val screenshotPath = intent.getStringExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH)
                 requestedRoute = TallyRoute.AiChat(screenshotPath)
             }
+
+            MiuixWidgetEngine.ACTION_FINANCIAL_REPORT -> {
+                requestedRoute = TallyRoute.FinancialReport
+            }
+
+            MiuixWidgetEngine.ACTION_REIMBURSE,
+            MiuixWidgetEngine.ACTION_AUTO_RENEWAL -> {
+                requestedTabId = "budget"
+            }
         }
     }
 }
