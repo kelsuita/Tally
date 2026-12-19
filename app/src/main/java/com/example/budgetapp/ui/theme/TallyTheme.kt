@@ -102,11 +102,14 @@ fun primaryTextButtonColors(): TextButtonColors =
 @SuppressLint("InlinedApi")
 internal fun monetSeedColor(context: Context): Color? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching {
-        val json = Settings.Secure.getString(context.contentResolver, "theme_customization_overlay_packages")
-        val hex = json?.let { JSONObject(it).optString("android.theme.customization.system_palette") }.orEmpty()
-        if (hex.isNotBlank()) {
-            return Color(android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex"))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        try {
+            val json = Settings.Secure.getString(context.contentResolver, "theme_customization_overlay_packages")
+            val hex = json?.let { JSONObject(it).optString("android.theme.customization.system_palette") }.orEmpty()
+            if (hex.isNotBlank()) {
+                return Color(android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex"))
+            }
+        } catch (_: Throwable) {
         }
     }
     return runCatching {

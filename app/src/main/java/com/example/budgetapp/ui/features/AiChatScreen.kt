@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,12 +44,14 @@ import com.example.budgetapp.ai.AiConfig
 import com.example.budgetapp.ai.LocalLedgerContextBuilder
 import com.example.budgetapp.ai.TransactionDraft
 import com.example.budgetapp.ui.components.SecondaryTopBarIcon
+import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallySecondaryRawScaffold
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.FinanceColors
+import com.example.budgetapp.ui.theme.LocalPageBackground
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +97,7 @@ fun AiChatScreen(
 
     var mode by remember { mutableIntStateOf(0) } // 0=智能记账, 1=账单问答
     var isSending by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
     val messages = remember {
         mutableStateListOf<ChatEntry>().apply {
             val saved = AiChatHistoryManager.loadMessages(context)
@@ -176,11 +180,7 @@ fun AiChatScreen(
             SecondaryTopBarIcon(
                 icon = TallyIcons.Delete,
                 contentDescription = "清空对话",
-                onClick = {
-                    AiChatHistoryManager.clearHistory(context)
-                    messages.clear()
-                    notify("已清空对话记录")
-                },
+                onClick = { showClearConfirm = true },
             )
             SecondaryTopBarIcon(
                 icon = TallyIcons.Tune,
@@ -188,11 +188,22 @@ fun AiChatScreen(
                 onClick = onOpenAiSettings,
             )
         },
+        bottomContent = {
+            TallySegmentedTabs(
+                tabs = listOf("智能记账", "账单问答"),
+                selectedIndex = mode,
+                onSelect = { mode = it },
+                floatingOverBackdrop = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MiuixTheme.colorScheme.surface)
+                    .background(LocalPageBackground.current)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -235,30 +246,22 @@ fun AiChatScreen(
             }
         },
     ) { innerPadding, backdropMod ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(backdropMod)
-                .padding(innerPadding),
-        ) {
-            TallySegmentedTabs(
-                tabs = listOf("智能记账", "账单问答"),
-                selectedIndex = mode,
-                onSelect = { mode = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .then(backdropMod)
                     .scrollEndHaptic()
                     .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .padding(horizontal = 12.dp),
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
                 overscrollEffect = null,
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 12.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(
@@ -341,6 +344,19 @@ fun AiChatScreen(
                 }
                 item(key = "bottom_spacer") { Spacer(Modifier.height(12.dp)) }
             }
+            TallyConfirmDialog(
+                show = showClearConfirm,
+                title = "清空对话记录",
+                summary = "确定要清空全部 AI 记账与账单问答历史记录吗？已确认入账的账单不会被删除。",
+                confirmText = "清空",
+                destructive = true,
+                onDismiss = { showClearConfirm = false },
+                onConfirm = {
+                    AiChatHistoryManager.clearHistory(context)
+                    messages.clear()
+                    notify("已清空对话记录")
+                },
+            )
         }
     }
 }

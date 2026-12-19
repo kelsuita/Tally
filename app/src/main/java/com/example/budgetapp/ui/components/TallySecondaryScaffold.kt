@@ -1,6 +1,8 @@
 package com.example.budgetapp.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -91,6 +93,7 @@ fun TallySecondaryScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(pageBackground)
                         .layerBackdrop(backdrop)
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
@@ -103,6 +106,7 @@ fun TallySecondaryScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(pageBackground)
                         .layerBackdrop(backdrop)
                         .padding(innerPadding),
                     content = { content(innerPadding) },
@@ -150,6 +154,7 @@ fun TallySecondaryRawScaffold(
     scrollBehavior: ScrollBehavior,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     actions: @Composable RowScope.() -> Unit = {},
+    bottomContent: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues, Modifier) -> Unit,
 ) {
@@ -184,10 +189,11 @@ fun TallySecondaryRawScaffold(
                         )
                     },
                     actions = actions,
+                    bottomContent = bottomContent,
                 )
             },
         ) { innerPadding ->
-            content(innerPadding, Modifier.layerBackdrop(backdrop))
+            content(innerPadding, Modifier.background(pageBackground).layerBackdrop(backdrop))
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +45,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
@@ -726,6 +726,7 @@ private fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(pageBackground)
                     .layerBackdrop(backdrop)
                     .scrollEndHaptic()
                     .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
@@ -912,6 +913,7 @@ private fun AppearanceSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(pageBackground)
                     .layerBackdrop(backdrop)
                     .scrollEndHaptic()
                     .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
@@ -1207,12 +1209,15 @@ private fun AppLockOverlay(
                 )
                 Spacer(Modifier.height(16.dp))
                 TextField(
-                    value = pinState.text.toString(),
-                    onValueChange = { value -> pinState.edit { replace(0, length, value) } },
+                    state = pinState,
                     label = "解锁密码",
                     useLabelAsPlaceholder = true,
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    outputTransformation = OutputTransformation {
+                        if (length > 0) {
+                            replace(0, length, "•".repeat(length))
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth(),
                 )

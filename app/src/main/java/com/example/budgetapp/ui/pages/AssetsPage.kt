@@ -1,5 +1,6 @@
 package com.example.budgetapp.ui.pages
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -70,7 +74,8 @@ fun AssetsPage(
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val effectiveBackdrop = if (blurActive) pageBackdrop else null
 
     val included = remember(assets) { assets.filter { it.isIncludedInTotal } }
     val totalAssets = remember(included) {
@@ -95,6 +100,7 @@ fun AssetsPage(
     val activeBigItems = remember(bigItems) { bigItems.filter { it.isActive } }
     val totalDailyCost = remember(activeBigItems) { activeBigItems.sumOf { it.dailyCost } }
 
+    CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -103,7 +109,7 @@ fun AssetsPage(
                 glass = glassActive,
                 blurEnabled = blurActive,
                 pageBackground = pageBackground,
-                backdrop = backdrop,
+                backdrop = effectiveBackdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
                     TopBarActionButton(
@@ -124,6 +130,8 @@ fun AssetsPage(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(pageBackground)
+                .layerBackdrop(pageBackdrop)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -380,6 +388,7 @@ fun AssetsPage(
                 }
             }
         }
+    }
     }
 }
 

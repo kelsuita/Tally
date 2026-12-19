@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +75,8 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -104,7 +107,8 @@ fun RecordPage(
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val effectiveBackdrop = if (blurActive) pageBackdrop else null
     val singleLineRemark = remember { ThemeConfig.isSingleLineRemarkEnabled(context) }
 
     val today = remember { LocalDate.now() }
@@ -180,6 +184,7 @@ fun RecordPage(
         }
     }
 
+    CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -189,7 +194,7 @@ fun RecordPage(
                 glass = glassActive,
                 blurEnabled = blurActive,
                 pageBackground = pageBackground,
-                backdrop = backdrop,
+                backdrop = effectiveBackdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
                     if (multiLedgerEnabled) {
@@ -225,6 +230,8 @@ fun RecordPage(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(pageBackground)
+                .layerBackdrop(pageBackdrop)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -505,6 +512,7 @@ fun RecordPage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
     }
 }
 

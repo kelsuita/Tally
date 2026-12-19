@@ -100,6 +100,17 @@ data class TallyAppearance(
     val showAssetsTab: Boolean = true,
     val showDetailsTab: Boolean = true,
 ) {
+    fun normalized(): TallyAppearance = copy(
+        themeMode = themeMode.coerceIn(0, 2),
+        paletteStyle = paletteStyle.coerceIn(0, PALETTE_STYLE_MAX),
+        colorSpec = colorSpec.coerceIn(0, 1),
+        keyColorIndex = keyColorIndex.coerceIn(0, KEY_COLOR_COUNT),
+        floatingNavBarStyle = floatingNavBarStyle.coerceIn(0, 2),
+        pagerInterceptionMode = pagerInterceptionMode.coerceIn(0, 1),
+        liquidBarBlurRadius = normalizeLiquidBlur(liquidBarBlurRadius),
+        uiScale = normalizeUiScale(uiScale),
+    )
+
     /** 兼容旧版 ThemeConfig 常量映射，用于通知小组件与系统悬浮窗暗色判断 */
     fun toLegacyColorMode(): Int = when {
         monetEnabled && themeMode == 1 -> ThemeConfig.MIUIX_COLOR_MONET_LIGHT
@@ -121,53 +132,15 @@ object TallyAppearanceStore {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(ThemeConfig.PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun load(context: Context): TallyAppearance {
-        val sp = prefs(context)
-        val showBudget = sp.getBoolean("show_budget", true)
-        val showAssets = sp.getBoolean("show_assets", true)
-        val showDetails = sp.getBoolean("show_details", true)
-        val raw = sp.getString(KEY_APPEARANCE_JSON, null)
-        val parsed = if (!raw.isNullOrBlank()) {
-            runCatching { json.decodeFromString<TallyAppearance>(raw) }.getOrNull()
-        } else {
-            null
-        }
-        val base = parsed ?: migrateFromLegacy(sp)
-        return base.copy(
-            paletteStyle = base.paletteStyle.coerceIn(0, PALETTE_STYLE_MAX),
-            colorSpec = base.colorSpec.coerceIn(0, 1),
-            keyColorIndex = base.keyColorIndex.coerceIn(0, KEY_COLOR_COUNT),
-            floatingNavBarStyle = base.floatingNavBarStyle.coerceIn(0, 2),
-            liquidBarBlurRadius = normalizeLiquidBlur(base.liquidBarBlurRadius),
-            uiScale = normalizeUiScale(base.uiScale),
-            showBudgetTab = showBudget,
-            showAssetsTab = showAssets,
-            showDetailsTab = showDetails,
-        )
+    internal fun encodeJson(appearance: TallyAppearance): String =
+        json.encodeToString(appearance.normalized())
+
+    internal fun decodeJsonOrNull(raw: String?): TallyAppearance? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { json.decodeFromString<TallyAppearance>(raw).normalized() }.getOrNull()
     }
 
-    fun save(context: Context, appearance: TallyAppearance) {
-        val sp = prefs(context)
-        val normalized = appearance.copy(
-            paletteStyle = appearance.paletteStyle.coerceIn(0, PALETTE_STYLE_MAX),
-            colorSpec = appearance.colorSpec.coerceIn(0, 1),
-            keyColorIndex = appearance.keyColorIndex.coerceIn(0, KEY_COLOR_COUNT),
-            floatingNavBarStyle = appearance.floatingNavBarStyle.coerceIn(0, 2),
-            liquidBarBlurRadius = normalizeLiquidBlur(appearance.liquidBarBlurRadius),
-            uiScale = normalizeUiScale(appearance.uiScale),
-        )
-        sp.edit()
-            .putString(KEY_APPEARANCE_JSON, json.encodeToString(normalized))
-            .putInt(ThemeConfig.KEY_THEME_MODE, ThemeConfig.THEME_MODE_MIUIX)
-            .putInt(ThemeConfig.KEY_MIUIX_COLOR_MODE, normalized.toLegacyColorMode())
-            .putBoolean("show_budget", normalized.showBudgetTab)
-            .putBoolean("show_assets", normalized.showAssetsTab)
-            .putBoolean("show_details", normalized.showDetailsTab)
-            .apply()
-    }
-
-    private fun migrateFromLegacy(sp: SharedPreferences): TallyAppearance {
-        val legacyMode = ThemeConfig.getSafeInt(sp, ThemeConfig.KEY_MIUIX_COLOR_MODE, ThemeConfig.MIUIX_COLOR_SYSTEM)
+    internal fun fromLegacyColorMode(legacyMode: Int): TallyAppearance {
         val themeMode = when (legacyMode) {
             ThemeConfig.MIUIX_COLOR_LIGHT, ThemeConfig.MIUIX_COLOR_MONET_LIGHT -> 1
             ThemeConfig.MIUIX_COLOR_DARK, ThemeConfig.MIUIX_COLOR_MONET_DARK -> 2
@@ -181,5 +154,37 @@ object TallyAppearanceStore {
             monetEnabled = monet,
             keyColorIndex = 0,
         )
+    }
+
+    fun load(context: Context): TallyAppearance {
+        val sp = prefs(context)
+        val showBudget = sp.getBoolean("show_budget", true)
+        val showAssets = sp.getBoolean("show_assets", true)
+        val showDetails = sp.getBoolean("show_details", true)
+        val base = decodeJsonOrNull(sp.getString(KEY_APPEARANCE_JSON, null))
+            ?: migrateFromLegacy(sp)
+        return base.normalized().copy(
+            showBudgetTab = showBudget,
+            showAssetsTab = showAssets,
+            showDetailsTab = showDetails,
+        )
+    }
+
+    fun save(context: Context, appearance: TallyAppearance) {
+        val sp = prefs(context)
+        val normalized = appearance.normalized()
+        sp.edit()
+            .putString(KEY_APPEARANCE_JSON, encodeJson(normalized))
+            .putInt(ThemeConfig.KEY_THEME_MODE, ThemeConfig.THEME_MODE_MIUIX)
+            .putInt(ThemeConfig.KEY_MIUIX_COLOR_MODE, normalized.toLegacyColorMode())
+            .putBoolean("show_budget", normalized.showBudgetTab)
+            .putBoolean("show_assets", normalized.showAssetsTab)
+            .putBoolean("show_details", normalized.showDetailsTab)
+            .apply()
+    }
+
+    private fun migrateFromLegacy(sp: SharedPreferences): TallyAppearance {
+        val legacyMode = ThemeConfig.getSafeInt(sp, ThemeConfig.KEY_MIUIX_COLOR_MODE, ThemeConfig.MIUIX_COLOR_SYSTEM)
+        return fromLegacyColorMode(legacyMode)
     }
 }

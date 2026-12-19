@@ -40,12 +40,13 @@ fun TallyTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable () -> Unit = {},
 ) {
+    val effectiveExpandable = expandable && !isMiuixWideWindow()
     val activeGlass = glass && backdrop != null && blurEnabled
     if (activeGlass && scrollBehavior != null) {
         GlassTopAppBar(
             title = title,
             subtitle = subtitle,
-            expandable = expandable,
+            expandable = effectiveExpandable,
             backdrop = backdrop as Backdrop,
             progressiveBlur = true,
             bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
@@ -89,7 +90,7 @@ fun TallyTopAppBar(
             title = title,
             subtitle = subtitle,
             modifier = bgModifier.then(contentModifier),
-            expandable = expandable,
+            expandable = effectiveExpandable,
             color = Color.Transparent,
             scrollBehavior = scrollBehavior,
             centerObstructionStart = centerObstructionStart,

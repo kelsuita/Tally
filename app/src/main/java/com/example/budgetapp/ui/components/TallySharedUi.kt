@@ -105,10 +105,11 @@ fun TallySegmentedTabs(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    floatingOverBackdrop: Boolean = false,
 ) {
     val glassActive = LocalGlassActive.current
     val backdrop = LocalPageBackdrop.current
-    if (glassActive && backdrop != null) {
+    if (floatingOverBackdrop && glassActive && backdrop != null) {
         GlassTabRow(
             tabs = tabs,
             selectedIndex = selectedIndex,

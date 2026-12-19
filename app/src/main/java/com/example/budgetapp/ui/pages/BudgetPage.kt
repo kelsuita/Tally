@@ -1,6 +1,7 @@
 package com.example.budgetapp.ui.pages
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +56,8 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -79,7 +83,8 @@ fun BudgetPage(
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val effectiveBackdrop = if (blurActive) pageBackdrop else null
 
     val today = remember { LocalDate.now() }
     val currentMonth = remember(today) { YearMonth.from(today) }
@@ -117,6 +122,7 @@ fun BudgetPage(
         goals.sortedWith(compareBy<Goal>({ it.isFinished }, { !it.isPriority }, { -it.createdAt }))
     }
 
+    CompositionLocalProvider(LocalPageBackdrop provides effectiveBackdrop) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -126,7 +132,7 @@ fun BudgetPage(
                 glass = glassActive,
                 blurEnabled = blurActive,
                 pageBackground = pageBackground,
-                backdrop = backdrop,
+                backdrop = effectiveBackdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
                     TopBarActionButton(
@@ -147,6 +153,8 @@ fun BudgetPage(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(pageBackground)
+                .layerBackdrop(pageBackdrop)
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -439,5 +447,6 @@ fun BudgetPage(
                 }
             }
         }
+    }
     }
 }
