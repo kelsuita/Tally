@@ -73,6 +73,11 @@ object FinanceColors {
 internal fun isDarkScheme(): Boolean = LocalIsDarkTheme.current
 
 @Composable
+fun progressAccent(): Color =
+    if (LocalStockPalette.current && isDarkScheme()) MiuixTheme.colorScheme.primaryContainer
+    else MiuixTheme.colorScheme.primary
+
+@Composable
 fun primaryButtonColors(): ButtonColors =
     if (LocalStockPalette.current && isDarkScheme()) {
         ButtonDefaults.buttonColors(

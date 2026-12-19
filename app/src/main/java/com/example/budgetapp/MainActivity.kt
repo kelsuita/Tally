@@ -32,6 +32,7 @@ class MainActivity : FragmentActivity() {
     private var isLocked by mutableStateOf(false)
     private var requestedTabId by mutableStateOf<String?>(null)
     private var requestedRoute by mutableStateOf<TallyRoute?>(null)
+    private var quickRecordRequested by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +59,8 @@ class MainActivity : FragmentActivity() {
                     onConsumeRequestedTab = { requestedTabId = null },
                     requestedRoute = requestedRoute,
                     onConsumeRequestedRoute = { requestedRoute = null },
+                    quickRecordRequested = quickRecordRequested,
+                    onConsumeQuickRecord = { quickRecordRequested = false },
                     isLocked = isLocked,
                     onVerifyPassword = { input ->
                         val prefs = getSharedPreferences(ThemeConfig.PREFS_NAME, MODE_PRIVATE)
@@ -99,7 +102,9 @@ class MainActivity : FragmentActivity() {
 
     private fun canUseBiometric(): Boolean {
         val mgr = BiometricManager.from(this)
-        val result = mgr.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        val result = mgr.canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK,
+        )
         return result == BiometricManager.BIOMETRIC_SUCCESS
     }
 
@@ -137,7 +142,12 @@ class MainActivity : FragmentActivity() {
                     else -> "record"
                 }
             }
-            MiuixWidgetEngine.ACTION_QUICK_RECORD -> requestedTabId = "record"
+
+            MiuixWidgetEngine.ACTION_QUICK_RECORD -> {
+                requestedTabId = "record"
+                quickRecordRequested = true
+            }
+
             MiuixWidgetEngine.ACTION_AI_CHAT -> {
                 val screenshotPath = intent.getStringExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH)
                 requestedRoute = TallyRoute.AiChat(screenshotPath)

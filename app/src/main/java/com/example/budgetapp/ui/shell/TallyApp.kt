@@ -1,16 +1,13 @@
 package com.example.budgetapp.ui.shell
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,16 +16,14 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,8 +31,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,8 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
@@ -66,6 +63,7 @@ import com.example.budgetapp.ui.appearance.UI_SCALE_MAX
 import com.example.budgetapp.ui.appearance.UI_SCALE_MIN
 import com.example.budgetapp.ui.appearance.normalizeLiquidBlur
 import com.example.budgetapp.ui.appearance.normalizeUiScale
+import com.example.budgetapp.ui.components.LocalSnackbarHostState
 import com.example.budgetapp.ui.components.TallyNavItem
 import com.example.budgetapp.ui.components.TallyNavigationBar
 import com.example.budgetapp.ui.components.TallyTopAppBar
@@ -73,9 +71,21 @@ import com.example.budgetapp.ui.components.combineScrollPadding
 import com.example.budgetapp.ui.components.isMiuixWideWindow
 import com.example.budgetapp.ui.components.lockBarGestures
 import com.example.budgetapp.ui.components.rememberSelectionCoordinator
+import com.example.budgetapp.ui.editors.AssetEditorSheet
+import com.example.budgetapp.ui.editors.AssetTransferSheet
+import com.example.budgetapp.ui.editors.BigItemEditorSheet
+import com.example.budgetapp.ui.editors.BudgetSettingSheet
+import com.example.budgetapp.ui.editors.GoalEditorSheet
+import com.example.budgetapp.ui.editors.QuickReimburseDialog
+import com.example.budgetapp.ui.editors.RecordEditorSheet
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.navigation.TallyRoute
-import com.example.budgetapp.ui.theme.FinanceColors
+import com.example.budgetapp.ui.pages.AssetsPage
+import com.example.budgetapp.ui.pages.BudgetPage
+import com.example.budgetapp.ui.pages.DetailsPage
+import com.example.budgetapp.ui.pages.RecordPage
+import com.example.budgetapp.ui.pages.StatsPage
+import com.example.budgetapp.ui.pages.TopBarActionButton
 import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalIsDarkTheme
@@ -87,25 +97,27 @@ import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
-import java.util.Locale
-import kotlin.math.abs
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
@@ -133,6 +145,19 @@ private const val TAB_BUDGET = "budget"
 private const val TAB_ASSETS = "assets"
 private const val TAB_STATS = "stats"
 
+/**
+ * Shell 级唯一弹窗状态，保证同时仅有一个编辑抽屉/弹窗处于打开态，且始终保持组合完成退场动画。
+ */
+private sealed interface ActiveModal {
+    data class RecordEditor(val editingTx: Transaction? = null, val initialDate: LocalDate = LocalDate.now()) : ActiveModal
+    data class AssetEditor(val editingAsset: AssetAccount? = null) : ActiveModal
+    data object AssetTransfer : ActiveModal
+    data class BigItemEditor(val editingItem: BigItem? = null) : ActiveModal
+    data class BudgetSetting(val month: YearMonth = YearMonth.now()) : ActiveModal
+    data class GoalEditor(val editingGoal: Goal? = null) : ActiveModal
+    data class QuickReimburse(val tx: Transaction) : ActiveModal
+}
+
 @Composable
 fun TallyApp(
     viewModel: FinanceViewModel,
@@ -142,6 +167,8 @@ fun TallyApp(
     onConsumeRequestedTab: () -> Unit,
     requestedRoute: TallyRoute?,
     onConsumeRequestedRoute: () -> Unit,
+    quickRecordRequested: Boolean,
+    onConsumeQuickRecord: () -> Unit,
     isLocked: Boolean,
     onVerifyPassword: (String) -> Boolean,
     onRequestBiometric: (() -> Unit)?,
@@ -155,8 +182,10 @@ fun TallyApp(
     }
 
     LaunchedEffect(requestedRoute) {
-        if (requestedRoute != null && backStack.lastOrNull() != requestedRoute) {
-            backStack.add(requestedRoute)
+        if (requestedRoute != null && requestedRoute in listOf(TallyRoute.Settings, TallyRoute.AppearanceSettings)) {
+            if (backStack.lastOrNull() != requestedRoute) {
+                backStack.add(requestedRoute)
+            }
             onConsumeRequestedRoute()
         } else if (requestedRoute != null) {
             onConsumeRequestedRoute()
@@ -188,6 +217,8 @@ fun TallyApp(
                     appearance = appearance,
                     requestedTabId = requestedTabId,
                     onConsumeRequestedTab = onConsumeRequestedTab,
+                    quickRecordRequested = quickRecordRequested,
+                    onConsumeQuickRecord = onConsumeQuickRecord,
                     onOpenSettings = {
                         if (backStack.lastOrNull() != TallyRoute.Settings) {
                             backStack.add(TallyRoute.Settings)
@@ -229,6 +260,8 @@ private fun TallyShell(
     appearance: TallyAppearance,
     requestedTabId: String?,
     onConsumeRequestedTab: () -> Unit,
+    quickRecordRequested: Boolean,
+    onConsumeQuickRecord: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val pageBackground = LocalPageBackground.current
@@ -237,6 +270,19 @@ private fun TallyShell(
     val isDark = LocalIsDarkTheme.current
     val wideWindow = isMiuixWideWindow()
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val showMessage: (String) -> Unit = remember(scope, snackbarHostState) {
+        { msg ->
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    message = msg,
+                    duration = SnackbarDuration.Short,
+                )
+            }
+        }
+    }
 
     val navItems = remember(
         appearance.showDetailsTab,
@@ -261,6 +307,15 @@ private fun TallyShell(
     val pagerState = rememberPagerState(pageCount = { navItems.size })
     val selection = rememberSelectionCoordinator(pagerState, navItems.size)
     var barInteracting by remember { mutableStateOf(false) }
+    var budgetRevision by remember { mutableIntStateOf(0) }
+
+    var activeModal by remember { mutableStateOf<ActiveModal?>(null) }
+    var lastRecordModal by remember { mutableStateOf(ActiveModal.RecordEditor()) }
+    var lastAssetModal by remember { mutableStateOf(ActiveModal.AssetEditor()) }
+    var lastBigItemModal by remember { mutableStateOf(ActiveModal.BigItemEditor()) }
+    var lastBudgetModal by remember { mutableStateOf(ActiveModal.BudgetSetting()) }
+    var lastGoalModal by remember { mutableStateOf(ActiveModal.GoalEditor()) }
+    var lastReimburseTx by remember { mutableStateOf<Transaction?>(null) }
 
     LaunchedEffect(requestedTabId, navItems) {
         if (!requestedTabId.isNullOrBlank()) {
@@ -269,6 +324,15 @@ private fun TallyShell(
                 selection.select(targetIdx)
             }
             onConsumeRequestedTab()
+        }
+    }
+
+    LaunchedEffect(quickRecordRequested) {
+        if (quickRecordRequested) {
+            val modal = ActiveModal.RecordEditor(editingTx = null, initialDate = LocalDate.now())
+            lastRecordModal = modal
+            activeModal = modal
+            onConsumeQuickRecord()
         }
     }
 
@@ -285,6 +349,10 @@ private fun TallyShell(
     val assets by viewModel.allAssets.observeAsStateCompat(emptyList())
     val goals by viewModel.allGoals.observeAsStateCompat(emptyList())
     val bigItems by viewModel.allBigItems.observeAsStateCompat(emptyList())
+    val ledgers by viewModel.allLedgers.observeAsStateCompat(emptyList())
+    val multiLedgerEnabled by viewModel.multiLedgerEnabled.observeAsStateCompat(false)
+    val activeLedgerId by viewModel.activeLedgerId.observeAsStateCompat(1L)
+    val pendingReimburse by viewModel.pendingReimburseTransactionsLive.observeAsStateCompat(emptyList())
 
     val crossAxis = appearance.pagerInterceptionMode == 1
     val flingBehavior = PagerDefaults.flingBehavior(state = pagerState)
@@ -293,12 +361,19 @@ private fun TallyShell(
     CompositionLocalProvider(
         LocalPageBackdrop provides effectiveBackdrop,
         LocalLiquidBackdrop provides effectiveLiquidBackdrop,
+        LocalSnackbarHostState provides snackbarHostState,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
+                snackbarHost = {
+                    SnackbarHost(
+                        state = snackbarHostState,
+                        modifier = Modifier.padding(bottom = if (wideWindow) 12.dp else 4.dp),
+                    )
+                },
                 bottomBar = {
                     if (!wideWindow) {
                         TallyNavigationBar(
@@ -348,45 +423,174 @@ private fun TallyShell(
                         pageNestedScrollConnection = if (crossAxis) {
                             PagerGestureNestedScrollConnection
                         } else {
-                            PagerDefaults.pageNestedScrollConnection(
-                                pagerState,
-                                androidx.compose.foundation.gestures.Orientation.Horizontal,
-                            )
+                            PagerDefaults.pageNestedScrollConnection(pagerState, Orientation.Horizontal)
                         },
                     ) { index ->
                         val item = navItems.getOrNull(index) ?: return@HorizontalPager
                         val bottomBarClearance = innerPadding.calculateBottomPadding()
                         when (item.id) {
-                            TAB_RECORD -> RecordOverviewPage(
+                            TAB_RECORD -> RecordPage(
                                 transactions = transactions,
+                                assets = assets,
+                                ledgers = ledgers,
+                                multiLedgerEnabled = multiLedgerEnabled,
+                                activeLedgerId = activeLedgerId,
+                                budgetRevision = budgetRevision,
                                 bottomClearance = bottomBarClearance,
+                                onSelectLedger = { viewModel.selectLedger(it) },
+                                onAddRecord = { date ->
+                                    val m = ActiveModal.RecordEditor(editingTx = null, initialDate = date)
+                                    lastRecordModal = m
+                                    activeModal = m
+                                },
+                                onEditRecord = { tx ->
+                                    val m = ActiveModal.RecordEditor(editingTx = tx)
+                                    lastRecordModal = m
+                                    activeModal = m
+                                },
                                 onOpenSettings = onOpenSettings,
                             )
-                            TAB_DETAILS -> DetailsOverviewPage(
+
+                            TAB_DETAILS -> DetailsPage(
                                 transactions = transactions,
+                                assets = assets,
                                 bottomClearance = bottomBarClearance,
+                                onEditRecord = { tx ->
+                                    val m = ActiveModal.RecordEditor(editingTx = tx)
+                                    lastRecordModal = m
+                                    activeModal = m
+                                },
                                 onOpenSettings = onOpenSettings,
                             )
-                            TAB_BUDGET -> BudgetOverviewPage(
+
+                            TAB_BUDGET -> BudgetPage(
                                 transactions = transactions,
                                 goals = goals,
+                                pendingReimburse = pendingReimburse,
+                                budgetRevision = budgetRevision,
                                 bottomClearance = bottomBarClearance,
+                                onOpenBudgetSettings = { month ->
+                                    val m = ActiveModal.BudgetSetting(month)
+                                    lastBudgetModal = m
+                                    activeModal = m
+                                },
+                                onAddGoal = {
+                                    val m = ActiveModal.GoalEditor(null)
+                                    lastGoalModal = m
+                                    activeModal = m
+                                },
+                                onEditGoal = { goal ->
+                                    val m = ActiveModal.GoalEditor(goal)
+                                    lastGoalModal = m
+                                    activeModal = m
+                                },
+                                onQuickReimburse = { tx ->
+                                    lastReimburseTx = tx
+                                    activeModal = ActiveModal.QuickReimburse(tx)
+                                },
                                 onOpenSettings = onOpenSettings,
                             )
-                            TAB_ASSETS -> AssetsOverviewPage(
+
+                            TAB_ASSETS -> AssetsPage(
                                 assets = assets,
                                 bigItems = bigItems,
-                                bottomClearance = bottomBarClearance,
-                                onOpenSettings = onOpenSettings,
-                            )
-                            TAB_STATS -> StatsOverviewPage(
                                 transactions = transactions,
                                 bottomClearance = bottomBarClearance,
+                                onAddAsset = {
+                                    val m = ActiveModal.AssetEditor(null)
+                                    lastAssetModal = m
+                                    activeModal = m
+                                },
+                                onEditAsset = { asset ->
+                                    val m = ActiveModal.AssetEditor(asset)
+                                    lastAssetModal = m
+                                    activeModal = m
+                                },
+                                onOpenTransfer = { activeModal = ActiveModal.AssetTransfer },
+                                onAddBigItem = {
+                                    val m = ActiveModal.BigItemEditor(null)
+                                    lastBigItemModal = m
+                                    activeModal = m
+                                },
+                                onEditBigItem = { bigItem ->
+                                    val m = ActiveModal.BigItemEditor(bigItem)
+                                    lastBigItemModal = m
+                                    activeModal = m
+                                },
+                                onOpenSettings = onOpenSettings,
+                            )
+
+                            TAB_STATS -> StatsPage(
+                                transactions = transactions,
+                                assets = assets,
+                                bottomClearance = bottomBarClearance,
+                                onEditRecord = { tx ->
+                                    val m = ActiveModal.RecordEditor(editingTx = tx)
+                                    lastRecordModal = m
+                                    activeModal = m
+                                },
                                 onOpenSettings = onOpenSettings,
                             )
                         }
                     }
                 }
+
+                // 全部弹窗/抽屉保持在 Scaffold 宿主下常驻组合，确保退场动画完整
+                RecordEditorSheet(
+                    show = activeModal is ActiveModal.RecordEditor,
+                    editingTx = lastRecordModal.editingTx,
+                    initialDate = lastRecordModal.initialDate,
+                    assets = assets,
+                    ledgers = ledgers,
+                    multiLedgerEnabled = multiLedgerEnabled,
+                    activeLedgerId = activeLedgerId,
+                    viewModel = viewModel,
+                    onDismiss = { activeModal = null },
+                    onMessage = showMessage,
+                )
+                AssetEditorSheet(
+                    show = activeModal is ActiveModal.AssetEditor,
+                    editingAsset = lastAssetModal.editingAsset,
+                    viewModel = viewModel,
+                    onDismiss = { activeModal = null },
+                    onMessage = showMessage,
+                )
+                AssetTransferSheet(
+                    show = activeModal is ActiveModal.AssetTransfer,
+                    assets = assets,
+                    viewModel = viewModel,
+                    onDismiss = { activeModal = null },
+                    onMessage = showMessage,
+                )
+                BigItemEditorSheet(
+                    show = activeModal is ActiveModal.BigItemEditor,
+                    editingItem = lastBigItemModal.editingItem,
+                    viewModel = viewModel,
+                    onDismiss = { activeModal = null },
+                    onMessage = showMessage,
+                )
+                BudgetSettingSheet(
+                    show = activeModal is ActiveModal.BudgetSetting,
+                    month = lastBudgetModal.month,
+                    onDismiss = { activeModal = null },
+                    onSaved = { budgetRevision++ },
+                    onMessage = showMessage,
+                )
+                GoalEditorSheet(
+                    show = activeModal is ActiveModal.GoalEditor,
+                    editingGoal = lastGoalModal.editingGoal,
+                    viewModel = viewModel,
+                    onDismiss = { activeModal = null },
+                    onMessage = showMessage,
+                )
+                QuickReimburseDialog(
+                    show = activeModal is ActiveModal.QuickReimburse,
+                    tx = lastReimburseTx,
+                    assets = assets,
+                    viewModel = viewModel,
+                    onDismiss = { activeModal = null },
+                    onMessage = showMessage,
+                )
             }
 
             if (wideWindow) {
@@ -427,522 +631,6 @@ private fun TallyShell(
 }
 
 @Composable
-private fun SettingsIconAction(onClick: () -> Unit) {
-    val glassActive = LocalGlassActive.current
-    val backdrop = LocalPageBackdrop.current
-    if (glassActive && backdrop != null) {
-        GlassIconButton(onClick = onClick) {
-            Icon(
-                imageVector = TallyIcons.Settings,
-                contentDescription = "设置",
-                modifier = Modifier.size(28.dp),
-            )
-        }
-    } else {
-        IconButton(onClick = onClick) {
-            Icon(
-                imageVector = TallyIcons.Settings,
-                contentDescription = "设置",
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun BackIconAction(onClick: () -> Unit) {
-    val glassActive = LocalGlassActive.current
-    val backdrop = LocalPageBackdrop.current
-    if (glassActive && backdrop != null) {
-        GlassIconButton(onClick = onClick) {
-            Icon(
-                imageVector = TallyIcons.Back,
-                contentDescription = "返回",
-                modifier = Modifier.size(28.dp),
-            )
-        }
-    } else {
-        IconButton(onClick = onClick) {
-            Icon(
-                imageVector = TallyIcons.Back,
-                contentDescription = "返回",
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecordOverviewPage(
-    transactions: List<Transaction>,
-    bottomClearance: androidx.compose.ui.unit.Dp,
-    onOpenSettings: () -> Unit,
-) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val blurActive = LocalBlurActive.current
-    val glassActive = LocalGlassActive.current
-    val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
-    val income = remember(transactions) { transactions.filter { it.type == 1 }.sumOf { it.amount } }
-    val expense = remember(transactions) { transactions.filter { it.type == 0 }.sumOf { it.amount } }
-    val balance = income - expense
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TallyTopAppBar(
-                title = "记账",
-                glass = glassActive,
-                blurEnabled = blurActive,
-                pageBackground = pageBackground,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                actions = { SettingsIconAction(onOpenSettings) },
-            )
-        },
-    ) { innerPadding ->
-        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .scrollEndHaptic()
-                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            overscrollEffect = null,
-            contentPadding = contentPadding,
-        ) {
-            item(key = "hero") {
-                SmallTitle(text = "账本概览")
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "累计结余",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = formatCurrency(balance),
-                            style = MiuixTheme.textStyles.title1,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            MetricColumn(
-                                label = "总收入",
-                                value = formatCurrency(income),
-                                valueColor = FinanceColors.income,
-                                modifier = Modifier.weight(1f),
-                            )
-                            MetricColumn(
-                                label = "总支出",
-                                value = formatCurrency(expense),
-                                valueColor = FinanceColors.expense,
-                                modifier = Modifier.weight(1f),
-                            )
-                            MetricColumn(
-                                label = "账单数",
-                                value = "${transactions.size} 笔",
-                                valueColor = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
-            item(key = "recent_title") {
-                SmallTitle(text = "最近账单")
-            }
-            if (transactions.isEmpty()) {
-                item(key = "empty") {
-                    EmptyNoticeCard("暂无账单记录", "Phase 2 将接入完整日历记账与快速记一笔编辑器。")
-                }
-            } else {
-                items(
-                    items = transactions.take(8),
-                    key = { it.id },
-                ) { tx ->
-                    TransactionPreviewRow(tx)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailsOverviewPage(
-    transactions: List<Transaction>,
-    bottomClearance: androidx.compose.ui.unit.Dp,
-    onOpenSettings: () -> Unit,
-) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val blurActive = LocalBlurActive.current
-    val glassActive = LocalGlassActive.current
-    val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TallyTopAppBar(
-                title = "明细",
-                subtitle = "共 ${transactions.size} 笔",
-                glass = glassActive,
-                blurEnabled = blurActive,
-                pageBackground = pageBackground,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                actions = { SettingsIconAction(onOpenSettings) },
-            )
-        },
-    ) { innerPadding ->
-        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .scrollEndHaptic()
-                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            overscrollEffect = null,
-            contentPadding = contentPadding,
-        ) {
-            item(key = "header") { SmallTitle(text = "全部交易") }
-            if (transactions.isEmpty()) {
-                item(key = "empty") { EmptyNoticeCard("暂无明细", "添加账单后将在此按时间线展示。") }
-            } else {
-                items(items = transactions.take(50), key = { it.id }) { tx ->
-                    TransactionPreviewRow(tx)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BudgetOverviewPage(
-    transactions: List<Transaction>,
-    goals: List<Goal>,
-    bottomClearance: androidx.compose.ui.unit.Dp,
-    onOpenSettings: () -> Unit,
-) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val blurActive = LocalBlurActive.current
-    val glassActive = LocalGlassActive.current
-    val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
-    val totalExpense = remember(transactions) { transactions.filter { it.type == 0 }.sumOf { it.amount } }
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TallyTopAppBar(
-                title = "预算",
-                glass = glassActive,
-                blurEnabled = blurActive,
-                pageBackground = pageBackground,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                actions = { SettingsIconAction(onOpenSettings) },
-            )
-        },
-    ) { innerPadding ->
-        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .scrollEndHaptic()
-                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            overscrollEffect = null,
-            contentPadding = contentPadding,
-        ) {
-            item(key = "budget_summary") {
-                SmallTitle(text = "预算与目标")
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        MetricColumn(
-                            label = "累计支出",
-                            value = formatCurrency(totalExpense),
-                            valueColor = FinanceColors.expense,
-                            modifier = Modifier.weight(1f),
-                        )
-                        MetricColumn(
-                            label = "储蓄目标",
-                            value = "${goals.size} 个",
-                            valueColor = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-            item(key = "goals_title") { SmallTitle(text = "存钱目标") }
-            if (goals.isEmpty()) {
-                item(key = "empty") { EmptyNoticeCard("暂无储蓄目标", "Phase 2 将迁移完整预算卡片与目标进度管理。") }
-            } else {
-                items(items = goals, key = { it.id }) { goal ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = goal.name ?: "未命名目标",
-                                style = MiuixTheme.textStyles.headline2,
-                                color = MiuixTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "${formatCurrency(goal.savedAmount)} / ${formatCurrency(goal.targetAmount)}",
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AssetsOverviewPage(
-    assets: List<AssetAccount>,
-    bigItems: List<BigItem>,
-    bottomClearance: androidx.compose.ui.unit.Dp,
-    onOpenSettings: () -> Unit,
-) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val blurActive = LocalBlurActive.current
-    val glassActive = LocalGlassActive.current
-    val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
-    val netAssets = remember(assets) { assets.sumOf { it.amount } }
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TallyTopAppBar(
-                title = "资产",
-                glass = glassActive,
-                blurEnabled = blurActive,
-                pageBackground = pageBackground,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                actions = { SettingsIconAction(onOpenSettings) },
-            )
-        },
-    ) { innerPadding ->
-        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .scrollEndHaptic()
-                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            overscrollEffect = null,
-            contentPadding = contentPadding,
-        ) {
-            item(key = "summary") {
-                SmallTitle(text = "资产总览")
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "净资产",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = formatCurrency(netAssets),
-                            style = MiuixTheme.textStyles.title1,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "${assets.size} 个账户 · ${bigItems.size} 件大件",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
-            item(key = "accounts_title") { SmallTitle(text = "资产账户") }
-            if (assets.isEmpty()) {
-                item(key = "empty") { EmptyNoticeCard("暂无资产账户", "Phase 2 将接入完整账户、转账与大件管理。") }
-            } else {
-                items(items = assets, key = { it.id }) { asset ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = asset.name ?: "未命名账户",
-                                    style = MiuixTheme.textStyles.headline2,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = asset.assetCategory?.takeIf { it.isNotBlank() } ?: when (asset.type) {
-                                        1 -> "负债"
-                                        2 -> "借出"
-                                        3 -> "理财"
-                                        4 -> "分期"
-                                        else -> "资产"
-                                    },
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                            Text(
-                                text = formatCurrency(asset.amount),
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                color = if (asset.amount >= 0) MiuixTheme.colorScheme.onSurface else FinanceColors.expense,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatsOverviewPage(
-    transactions: List<Transaction>,
-    bottomClearance: androidx.compose.ui.unit.Dp,
-    onOpenSettings: () -> Unit,
-) {
-    val scrollBehavior = MiuixScrollBehavior()
-    val blurActive = LocalBlurActive.current
-    val glassActive = LocalGlassActive.current
-    val pageBackground = LocalPageBackground.current
-    val backdrop = LocalPageBackdrop.current
-    val topCategories = remember(transactions) {
-        transactions
-            .filter { it.type == 0 }
-            .groupBy { it.category ?: "其他" }
-            .map { (cat, list) -> cat to list.sumOf { it.amount } }
-            .sortedByDescending { it.second }
-            .take(6)
-    }
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TallyTopAppBar(
-                title = "统计",
-                glass = glassActive,
-                blurEnabled = blurActive,
-                pageBackground = pageBackground,
-                backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                actions = { SettingsIconAction(onOpenSettings) },
-            )
-        },
-    ) { innerPadding ->
-        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .scrollEndHaptic()
-                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            overscrollEffect = null,
-            contentPadding = contentPadding,
-        ) {
-            item(key = "title") { SmallTitle(text = "支出分类排行") }
-            if (topCategories.isEmpty()) {
-                item(key = "empty") { EmptyNoticeCard("暂无统计数据", "Phase 2 将接入纯 Compose 原生统计图表。") }
-            } else {
-                item(key = "rank_card") {
-                    val maxValue = topCategories.maxOf { it.second }.coerceAtLeast(0.01)
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            topCategories.forEachIndexed { idx, (category, amount) ->
-                                val ratio = (amount / maxValue).toFloat().coerceIn(0.04f, 1f)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = category,
-                                        style = MiuixTheme.textStyles.body1,
-                                        color = MiuixTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = formatCurrency(amount),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(MiuixTheme.colorScheme.secondaryContainer),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(ratio)
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(MiuixTheme.colorScheme.primary),
-                                    )
-                                }
-                                if (idx < topCategories.lastIndex) {
-                                    Spacer(Modifier.height(12.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAppearance: () -> Unit,
@@ -964,7 +652,13 @@ private fun SettingsScreen(
                     pageBackground = pageBackground,
                     backdrop = if (blurActive) backdrop else null,
                     scrollBehavior = scrollBehavior,
-                    navigationIcon = { BackIconAction(onBack) },
+                    navigationIcon = {
+                        TopBarActionButton(
+                            icon = TallyIcons.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
                 )
             },
         ) { innerPadding ->
@@ -1065,7 +759,7 @@ private fun AppearanceSettingsScreen(
         drawRect(pageBackground)
         drawContent()
     }
-    var previewIndex by remember { mutableStateOf(0) }
+    var previewIndex by remember { mutableIntStateOf(0) }
     var previewInteracting by remember { mutableStateOf(false) }
 
     val themeModeLabels = remember { listOf("跟随系统", "浅色模式", "深色模式") }
@@ -1097,7 +791,13 @@ private fun AppearanceSettingsScreen(
                     pageBackground = pageBackground,
                     backdrop = if (blurActive) backdrop else null,
                     scrollBehavior = scrollBehavior,
-                    navigationIcon = { BackIconAction(onBack) },
+                    navigationIcon = {
+                        TopBarActionButton(
+                            icon = TallyIcons.Back,
+                            contentDescription = "返回",
+                            onClick = onBack,
+                        )
+                    },
                 )
             },
         ) { innerPadding ->
@@ -1360,7 +1060,7 @@ private fun AppLockOverlay(
     onVerifyPassword: (String) -> Boolean,
     onRequestBiometric: (() -> Unit)?,
 ) {
-    var pinText by remember { mutableStateOf("") }
+    val pinState = rememberTextFieldState()
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Box(
@@ -1400,8 +1100,8 @@ private fun AppLockOverlay(
                 )
                 Spacer(Modifier.height(16.dp))
                 TextField(
-                    value = pinText,
-                    onValueChange = { pinText = it },
+                    value = pinState.text.toString(),
+                    onValueChange = { value -> pinState.edit { replace(0, length, value) } },
                     label = "解锁密码",
                     useLabelAsPlaceholder = true,
                     singleLine = true,
@@ -1420,16 +1120,13 @@ private fun AppLockOverlay(
                 Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = {
-                        val ok = onVerifyPassword(pinText)
+                        val ok = onVerifyPassword(pinState.text.toString())
                         errorMessage = if (ok) null else "密码不正确，请重试"
                     },
                     colors = primaryButtonColors(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "解锁",
-                        style = MiuixTheme.textStyles.button,
-                    )
+                    Text(text = "解锁", style = MiuixTheme.textStyles.button)
                 }
                 if (onRequestBiometric != null) {
                     Spacer(Modifier.height(10.dp))
@@ -1437,108 +1134,13 @@ private fun AppLockOverlay(
                         onClick = onRequestBiometric,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = "使用生物识别解锁",
-                            style = MiuixTheme.textStyles.button,
-                        )
+                        Text(text = "使用生物识别解锁", style = MiuixTheme.textStyles.button)
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun MetricColumn(
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.headline2,
-            color = valueColor,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun TransactionPreviewRow(tx: Transaction) {
-    val isIncome = tx.type == 1
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tx.category ?: "未分类",
-                    style = MiuixTheme.textStyles.headline2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                val subtitle = tx.remark?.takeIf { it.isNotBlank() } ?: tx.note?.takeIf { it.isNotBlank() }
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = (if (isIncome) "+" else "-") + formatCurrency(abs(tx.amount)),
-                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                color = if (isIncome) FinanceColors.income else FinanceColors.expense,
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyNoticeCard(title: String, subtitle: String) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.headline2,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-    }
-}
-
-private fun formatCurrency(value: Double): String =
-    String.format(Locale.CHINA, "¥%.2f", value)
 
 @Composable
 private fun <T> LiveData<T>.observeAsStateCompat(initial: T): State<T> {
