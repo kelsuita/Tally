@@ -41,7 +41,9 @@ class MainActivity : FragmentActivity() {
         financeViewModel = ViewModelProvider(this)[FinanceViewModel::class.java]
         appearance = TallyAppearanceStore.load(this)
         refreshLockState()
-        handleIntent(intent)
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+        }
 
         setContent {
             TallyTheme(
@@ -63,9 +65,7 @@ class MainActivity : FragmentActivity() {
                     onConsumeQuickRecord = { quickRecordRequested = false },
                     isLocked = isLocked,
                     onVerifyPassword = { input ->
-                        val prefs = getSharedPreferences(ThemeConfig.PREFS_NAME, MODE_PRIVATE)
-                        val expected = prefs.getString("app_password", "").orEmpty()
-                        val matched = expected.isNotEmpty() && input == expected
+                        val matched = com.example.budgetapp.util.AppPassword.verify(this, input)
                         if (matched) {
                             MyApplication.isUnlocked = true
                             isLocked = false
@@ -85,6 +85,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         monetTick++
+        appearance = TallyAppearanceStore.load(this)
         refreshLockState()
     }
 
@@ -95,9 +96,13 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun refreshLockState() {
-        val prefs = getSharedPreferences(ThemeConfig.PREFS_NAME, MODE_PRIVATE)
-        val pwd = prefs.getString("app_password", "").orEmpty()
-        isLocked = pwd.isNotEmpty() && !MyApplication.isUnlocked
+        val hasPassword = com.example.budgetapp.util.AppPassword.isEnabled(this)
+        isLocked = hasPassword && !MyApplication.isUnlocked
+        if (hasPassword) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun canUseBiometric(): Boolean {
@@ -130,13 +135,19 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-        if (intent.getBooleanExtra(com.example.budgetapp.ui.appearance.FontDownloads.EXTRA_OPEN_THEME, false)) {
-            intent.removeExtra(com.example.budgetapp.ui.appearance.FontDownloads.EXTRA_OPEN_THEME)
+        val openTheme = intent.getBooleanExtra(com.example.budgetapp.ui.appearance.FontDownloads.EXTRA_OPEN_THEME, false)
+        intent.removeExtra(com.example.budgetapp.ui.appearance.FontDownloads.EXTRA_OPEN_THEME)
+        if (openTheme) {
             requestedRoute = TallyRoute.FontSettings
             return
         }
         val action = intent.getStringExtra(MiuixWidgetEngine.EXTRA_WIDGET_ACTION)
         val targetTabResId = intent.getIntExtra(MiuixWidgetEngine.EXTRA_WIDGET_TARGET_TAB, 0)
+        val screenshotPath = intent.getStringExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH)
+        // 一次性消费小组件/小爱 extras，避免旋转或重建 Activity 时重复触发
+        intent.removeExtra(MiuixWidgetEngine.EXTRA_WIDGET_ACTION)
+        intent.removeExtra(MiuixWidgetEngine.EXTRA_WIDGET_TARGET_TAB)
+        intent.removeExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH)
         when (action) {
             MiuixWidgetEngine.ACTION_OPEN_TAB -> {
                 requestedTabId = when (targetTabResId) {
@@ -154,7 +165,6 @@ class MainActivity : FragmentActivity() {
             }
 
             MiuixWidgetEngine.ACTION_AI_CHAT -> {
-                val screenshotPath = intent.getStringExtra(XiaoAiHookConfig.EXTRA_SCREENSHOT_PATH)
                 requestedRoute = TallyRoute.AiChat(screenshotPath)
             }
 

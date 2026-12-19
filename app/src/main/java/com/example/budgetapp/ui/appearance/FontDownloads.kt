@@ -36,7 +36,8 @@ object FontDownloads {
         data object Cancelled : State
     }
 
-    const val EXTRA_OPEN_THEME = "com.kelsuita.tally.OPEN_THEME"
+    internal const val EXTRA_OPEN_THEME = "com.kelsuita.tally.OPEN_THEME"
+    internal const val EXTRA_SESSION = "com.kelsuita.tally.FONT_SESSION"
 
     internal const val ChannelId = "font_download"
     internal const val ProgressId = 4101
@@ -49,11 +50,24 @@ object FontDownloads {
     private val _dialogHidden = MutableStateFlow(false)
     val dialogHidden: StateFlow<Boolean> = _dialogHidden.asStateFlow()
 
+    private val session = java.util.concurrent.atomic.AtomicInteger(0)
+
     fun start(context: Context) {
         if (_state.value is State.Running) return
+        val token = session.incrementAndGet()
         _dialogHidden.value = false
         _state.value = State.Running(progress = 0f)
-        context.startForegroundService(Intent(context, FontDownloadService::class.java))
+        try {
+            val intent = Intent(context, FontDownloadService::class.java).apply {
+                putExtra(EXTRA_SESSION, token)
+            }
+            context.startForegroundService(intent)
+        } catch (_: Throwable) {
+            if (token == session.get()) {
+                _state.value = State.Failed
+                _dialogHidden.value = false
+            }
+        }
     }
 
     fun hideDialog() {
@@ -65,23 +79,43 @@ object FontDownloads {
     }
 
     fun cancel(context: Context) {
+        session.incrementAndGet()
         context.stopService(Intent(context, FontDownloadService::class.java))
+        AppFonts.clearSerifPartial(context)
         _state.value = State.Cancelled
         _dialogHidden.value = false
     }
 
     fun reset() {
         if (_state.value is State.Running) return
+        session.incrementAndGet()
         _state.value = State.Idle
         _dialogHidden.value = false
     }
 
-    internal fun publish(progress: Float) {
-        _state.value = State.Running(progress)
+    internal fun isCurrent(token: Int): Boolean = token == session.get()
+
+    internal fun publish(token: Int, progress: Float) {
+        if (token != session.get()) return
+        if (_state.value is State.Running) {
+            _state.value = State.Running(progress.coerceIn(0f, 1f))
+        }
     }
 
-    internal fun finish(success: Boolean) {
+    internal fun finish(token: Int, success: Boolean) {
+        if (token != session.get()) return
+        if (_state.value !is State.Running) return
+        _dialogHidden.value = false
         _state.value = if (success) State.Done else State.Failed
+    }
+
+    /** 服务被销毁时若仍处于下载态（例如被系统回收），收尾状态避免界面卡在 Running。 */
+    internal fun serviceStopped(token: Int) {
+        if (token != session.get()) return
+        if (_state.value is State.Running) {
+            _state.value = State.Cancelled
+            _dialogHidden.value = false
+        }
     }
 }
 
@@ -92,6 +126,7 @@ class FontDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var downloading = false
     private var generation = 0
+    private var currentToken = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -102,10 +137,15 @@ class FontDownloadService : Service() {
                 TallyAppearanceStore.save(this, current.copy(fontChoice = AppFonts.FOLLOW_SYSTEM))
             }
             FontDownloads.cancel(this)
+            stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (downloading) return START_NOT_STICKY
+        val token = intent?.getIntExtra(FontDownloads.EXTRA_SESSION, 0) ?: 0
+        if (!FontDownloads.isCurrent(token) || downloading) {
+            return START_NOT_STICKY
+        }
         downloading = true
+        currentToken = token
         val run = ++generation
         createChannel()
         startForeground(FontDownloads.ProgressId, progressNotification(0f))
@@ -113,8 +153,10 @@ class FontDownloadService : Service() {
             var success = false
             try {
                 AppFonts.downloadSerif(applicationContext) { value ->
-                    FontDownloads.publish(value)
-                    notify(FontDownloads.ProgressId, progressNotification(value))
+                    if (run == generation && FontDownloads.isCurrent(token)) {
+                        FontDownloads.publish(token, value)
+                        notify(FontDownloads.ProgressId, progressNotification(value))
+                    }
                 }
                 success = true
             } catch (cancelled: CancellationException) {
@@ -124,8 +166,8 @@ class FontDownloadService : Service() {
             }
             downloading = false
             if (coroutineContext.isActive && run == generation) {
-                FontDownloads.finish(success)
-                if (success) {
+                FontDownloads.finish(token, success)
+                if (success && FontDownloads.isCurrent(token)) {
                     notify(FontDownloads.ProgressId, doneNotification())
                     delay(FontDownloads.DoneNoticeMs)
                 }
@@ -140,6 +182,9 @@ class FontDownloadService : Service() {
     }
 
     override fun onDestroy() {
+        if (downloading) {
+            FontDownloads.serviceStopped(currentToken)
+        }
         scope.cancel()
         super.onDestroy()
     }

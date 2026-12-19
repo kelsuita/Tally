@@ -155,6 +155,7 @@ fun AssetEditorSheet(
                     title = "账户类型",
                     items = ASSET_TYPES,
                     selectedIndex = assetType,
+                    enabled = editingAsset == null,
                     onSelectedIndexChange = { assetType = it },
                 )
                 HorizontalDivider()
@@ -405,6 +406,10 @@ fun AssetEditorSheet(
                         v
                     } else 0.0
 
+                    if (editingAsset != null && assetType != editingAsset.type) {
+                        errorText = "已有账户不可直接修改类型，请新建账户"
+                        return@Button
+                    }
                     errorText = null
                     submitting = true
                     val target = if (editingAsset != null) {
@@ -462,13 +467,20 @@ fun AssetEditorSheet(
                     }
 
                     if (editingAsset != null) {
-                        viewModel.updateAsset(target)
-                        onMessage("已更新账户")
+                        viewModel.updateAsset(target, editingAsset.amount) { ok ->
+                            if (ok) {
+                                onMessage("已更新账户")
+                                onDismiss()
+                            } else {
+                                submitting = false
+                                onMessage("更新账户失败，请重试")
+                            }
+                        }
                     } else {
                         viewModel.addAsset(target)
                         onMessage("已新增账户")
+                        onDismiss()
                     }
-                    onDismiss()
                 },
                 colors = primaryButtonColors(),
                 modifier = Modifier
@@ -882,7 +894,9 @@ fun BigItemEditorSheet(
                             }
                             r
                         }
-                    } else 0.0
+                    } else {
+                        editingItem?.resalePrice ?: 0.0
+                    }
                     errorText = null
                     submitting = true
                     val cat = categoryState.text.toString().trim().ifEmpty { "其他" }
@@ -892,6 +906,7 @@ fun BigItemEditorSheet(
                             retireDate = editingItem.retireDate
                             linkedTransactionId = editingItem.linkedTransactionId
                             photoPath = editingItem.photoPath
+                            subCategory = editingItem.subCategory
                         }
                     } else {
                         BigItem(name, cat, price, System.currentTimeMillis(), months)

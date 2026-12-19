@@ -122,7 +122,7 @@ fun SecuritySettingsScreen(
     }
 
     val prefs = remember { context.getSharedPreferences(ThemeConfig.PREFS_NAME, Context.MODE_PRIVATE) }
-    var hasPassword by remember { mutableStateOf(prefs.getString("app_password", "").orEmpty().isNotEmpty()) }
+    var hasPassword by remember { mutableStateOf(com.example.budgetapp.util.AppPassword.isEnabled(context)) }
     var singleLineRemark by remember { mutableStateOf(ThemeConfig.isSingleLineRemarkEnabled(context)) }
     var hideOvertime by remember { mutableStateOf(ThemeConfig.isHideOvertimeEnabled(context)) }
 
@@ -203,8 +203,7 @@ fun SecuritySettingsScreen(
                             text = "保存",
                             onClick = {
                                 if (pinDialogWasEdit) {
-                                    val saved = prefs.getString("app_password", "").orEmpty()
-                                    if (currentPinState.text.toString() != saved) {
+                                    if (!com.example.budgetapp.util.AppPassword.verify(context, currentPinState.text.toString())) {
                                         pinError = "当前密码不正确"
                                         return@TextButton
                                     }
@@ -219,7 +218,7 @@ fun SecuritySettingsScreen(
                                     pinError = "两次输入的密码不一致"
                                     return@TextButton
                                 }
-                                prefs.edit().putString("app_password", pwd).apply()
+                                com.example.budgetapp.util.AppPassword.set(context, pwd)
                                 MyApplication.isUnlocked = true
                                 hasPassword = true
                                 pinError = null
@@ -241,7 +240,7 @@ fun SecuritySettingsScreen(
                 destructive = true,
                 onDismiss = { showClearConfirm = false },
                 onConfirm = {
-                    prefs.edit().remove("app_password").apply()
+                    com.example.budgetapp.util.AppPassword.clear(context)
                     MyApplication.isUnlocked = true
                     hasPassword = false
                     notify("已清除应用锁密码")

@@ -43,6 +43,21 @@ public class BackupManager {
 
     private static final String JSON_FILE_NAME = "backup_data.json";
 
+    /** 恢复/导入期间禁止触发自动上传，避免旧数据覆盖云端备份。 */
+    public static volatile boolean restoring = false;
+    private static final java.util.concurrent.atomic.AtomicBoolean autoUploadRunning = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final java.util.concurrent.atomic.AtomicBoolean autoUploadPending = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /** 敏感配置键不进入自动/手动备份，也不允许从备份恢复覆盖当前设备凭据。 */
+    public static boolean isSensitivePrefKey(String key) {
+        if (key == null || key.isEmpty()) return true;
+        if (key.equals("app_password") || key.startsWith("app_password_")) return true;
+        if (key.contains("api_key") || key.contains("apikey")) return true;
+        if (key.contains("webdav") || key.startsWith("aa_sync")) return true;
+        if (key.equals("demo_mode_enabled")) return true;
+        return false;
+    }
+
     // ============================================================================================
     // ZIP 导出/导入 (JSON格式)
     // ============================================================================================
@@ -107,6 +122,7 @@ public class BackupManager {
         SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
         Map<String, BackupData.PrefItem> prefsMap = new HashMap<>();
         for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (isSensitivePrefKey(entry.getKey())) continue;
             if (entry.getValue() != null) {
                 String type = entry.getValue().getClass().getSimpleName();
                 prefsMap.put(entry.getKey(), new BackupData.PrefItem(type, String.valueOf(entry.getValue())));
@@ -1256,30 +1272,17 @@ public class BackupManager {
                         new AssistantConfig(context).saveRenewalList(data.renewalList);
                     }
 
-                    // 【周期记账】恢复周期记账规则
-                    if (data.recurringRules != null && !data.recurringRules.isEmpty()) {
-                        AppDatabase db = AppDatabase.getDatabase(context);
-                        for (com.example.budgetapp.database.RecurringRule rule : data.recurringRules) {
-                            rule.id = 0; // 重置ID让数据库自动分配
-                            db.recurringRuleDao().insert(rule);
-                        }
-                    }
-                    if (data.bigItems != null && !data.bigItems.isEmpty()) {
-                        AppDatabase db = AppDatabase.getDatabase(context);
-                        for (com.example.budgetapp.database.BigItem item : data.bigItems) {
-                            item.id = 0;
-                            db.bigItemDao().insert(item);
-                        }
-                    }
+                    // 周期记账规则与 BigItem 由 persistBackupData 统一映射 assetId / linkedTransactionId 后写入，避免重复插入与断链
 
                     // 【多账本】恢复账本列表并兼容老版本备份（缺省 ledgerId 回落至默认账本 1）
-                    restoreLedgersAndNormalizeRecords(context, data, false);
+                    restoreLedgersAndNormalizeRecords(context, data, true);
 
-                    // 【修复】按照原数据类型恢复，防止类型转换异常崩溃
+                    // 【修复】按照原数据类型恢复，防止类型转换异常崩溃（过滤敏感键）
                     if (data.appPreferences != null) {
                         SharedPreferences.Editor editor = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).edit();
                         for (Map.Entry<String, BackupData.PrefItem> entryMap : data.appPreferences.entrySet()) {
                             String key = entryMap.getKey();
+                            if (isSensitivePrefKey(key)) continue;
                             BackupData.PrefItem item = entryMap.getValue();
                             if (item == null || item.value == null) continue;
                             try {
@@ -1416,6 +1419,7 @@ public class BackupManager {
         csvBuilder.append("键,类型,值\n"); // 【修复】增加"类型"列
         SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
         for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (isSensitivePrefKey(entry.getKey())) continue;
             Object val = entry.getValue();
             if (val == null) continue;
             String type = val.getClass().getSimpleName();
@@ -1526,7 +1530,8 @@ public class BackupManager {
                 currentSection = 7; continue;
             } else if (trimmed.startsWith("交易ID,") || trimmed.startsWith("ID,")
                     || trimmed.startsWith("分类类型,") || trimmed.startsWith("配置项,")
-                    || trimmed.startsWith("应用包名,") || trimmed.startsWith("一级分类,")) {
+                    || trimmed.startsWith("应用包名,") || trimmed.startsWith("一级分类,")
+                    || trimmed.startsWith("键,") || trimmed.startsWith("JSON数据")) {
                 // 跳过表头
                 continue;
             }
@@ -1594,64 +1599,14 @@ public class BackupManager {
                 t.remark = (row.size() > 7) ? row.get(7) : "";
                 t.subCategory = (row.size() > 8) ? row.get(8) : "";
                 t.currencySymbol = (row.size() > 9) ? row.get(9) : "¥"; // 【新增】恢复多币种
+                t.ledgerId = com.example.budgetapp.util.LedgerManager.getDefaultLedgerIdSync(context);
                 transactions.add(t);
             } catch (Exception e) {
                 Log.e("BackupManager", "解析交易行失败", e);
             }
         }
 
-        // 【修复】按照带类型的三列格式恢复配置。如果是旧版两列格式，则进行智能数据类型推断
-        SharedPreferences.Editor editor = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).edit();
-        for (List<String> row : appPrefsRows) {
-            if (row.size() < 2) continue;
-
-            String key = row.get(0);
-
-            // 兼容旧版本：只有「键、值」两列的情况
-            if (row.size() == 2) {
-                String val = row.get(1);
-                if ("true".equalsIgnoreCase(val) || "false".equalsIgnoreCase(val)) {
-                    editor.putBoolean(key, Boolean.parseBoolean(val));
-                } else if (val.matches("-?\\d+")) {
-                    // 纯整数（识别 Int 或 Long，比如 budget_start_time 是个极大的 Long 时间戳）
-                    try {
-                        long longVal = Long.parseLong(val);
-                        if (longVal >= Integer.MIN_VALUE && longVal <= Integer.MAX_VALUE) {
-                            editor.putInt(key, (int) longVal);
-                        } else {
-                            editor.putLong(key, longVal);
-                        }
-                    } catch (NumberFormatException e) {
-                        editor.putString(key, val);
-                    }
-                } else if (val.matches("-?\\d+\\.\\d+")) {
-                    // 浮点数（识别 Float，比如 budget_cat_交通 的 100.0）
-                    try {
-                        editor.putFloat(key, Float.parseFloat(val));
-                    } catch (NumberFormatException e) {
-                        editor.putString(key, val);
-                    }
-                } else {
-                    // 普通字符串（如 URI）
-                    editor.putString(key, val);
-                }
-                continue;
-            }
-
-            // 新版本：包含「键、类型、值」三列的情况
-            String type = row.get(1);
-            String val = row.get(2);
-            try {
-                if ("Boolean".equals(type)) editor.putBoolean(key, Boolean.parseBoolean(val));
-                else if ("Integer".equals(type)) editor.putInt(key, Integer.parseInt(val));
-                else if ("Float".equals(type)) editor.putFloat(key, Float.parseFloat(val));
-                else if ("Long".equals(type)) editor.putLong(key, Long.parseLong(val));
-                else editor.putString(key, val);
-            } catch (Exception e) {
-                Log.e("BackupManager", "Excel解析配置行失败", e);
-            }
-        }
-        editor.apply();
+        // CSV 导入不再覆盖应用偏好/敏感配置，避免旧表格重置密码或 AI Key
         // 解析分类
         for (List<String> row : categoryRows) {
             if (row.size() < 2) continue;
@@ -2300,6 +2255,7 @@ public class BackupManager {
         SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
         Map<String, BackupData.PrefItem> prefsMap = new HashMap<>();
         for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (isSensitivePrefKey(entry.getKey())) continue;
             if (entry.getValue() != null) {
                 String type = entry.getValue().getClass().getSimpleName();
                 prefsMap.put(entry.getKey(), new BackupData.PrefItem(type, String.valueOf(entry.getValue())));
@@ -2448,6 +2404,7 @@ public class BackupManager {
                         SharedPreferences.Editor editor = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).edit();
                         for (Map.Entry<String, BackupData.PrefItem> entryMap : data.appPreferences.entrySet()) {
                             String key = entryMap.getKey();
+                            if (isSensitivePrefKey(key)) continue;
                             BackupData.PrefItem item = entryMap.getValue();
                             if (item == null || item.value == null) continue;
                             try {
@@ -2558,10 +2515,10 @@ public class BackupManager {
             try {
                 AppDatabase db = AppDatabase.getDatabase(appCtx);
                 db.runInTransaction(() -> {
+                    if (replaceAll) {
+                        db.ledgerDao().deleteAll();
+                    }
                     if (!sanitizedLedgers.isEmpty()) {
-                        if (replaceAll) {
-                            db.ledgerDao().deleteAll();
-                        }
                         db.ledgerDao().insertAll(sanitizedLedgers);
                     }
                     // 【AA 记账】恢复 AA 成员与分摊账单（老版本备份为空时跳过）
@@ -2629,6 +2586,9 @@ public class BackupManager {
      * @param context 上下文
      */
     public static void triggerAutoUploadIfEnabled(Context context) {
+        if (restoring) {
+            return; // 恢复/导入期间禁止自动上传，避免旧数据覆盖云端备份
+        }
         if (com.example.budgetapp.util.DemoModeManager.isDemoMode(context)) {
             return; // 演示模式下禁止自动上传，避免覆盖云端真实备份
         }
@@ -2646,29 +2606,32 @@ public class BackupManager {
         if (url.isEmpty() || username.isEmpty() || password.isEmpty()) {
             return; // 配置不完整，直接返回
         }
+        if (!autoUploadRunning.compareAndSet(false, true)) {
+            autoUploadPending.set(true);
+            return;
+        }
         
-        // 在后台线程执行上传
+        // 单飞合并调度：上传期间多次触发只合并为完成后再补传一次
         new Thread(() -> {
-            try {
-                com.example.budgetapp.database.AppDatabase db = com.example.budgetapp.database.AppDatabase.getDatabase(context);
-                
-                // 获取需要备份的数据
-                List<com.example.budgetapp.database.Transaction> transactions = db.transactionDao().getAllTransactionsSync();
-                List<com.example.budgetapp.database.AssetAccount> assets = db.assetAccountDao().getAllAssetsSync();
-                List<com.example.budgetapp.database.Goal> goals = db.goalDao().getAllGoalsSync();
-                
-                // 执行上传
-                uploadToWebDAV(context, url, username, password, transactions, assets, goals);
-                
-                // 保存备份时间
-                prefs.edit()
-                        .putLong("webdav_last_backup_time", System.currentTimeMillis())
-                        .apply();
-                
-                Log.d("BackupManager", "WebDAV 自动上传成功");
-            } catch (Exception e) {
-                Log.e("BackupManager", "WebDAV 自动上传失败: " + e.getMessage(), e);
-                // 静默失败，不打扰用户
+            do {
+                autoUploadPending.set(false);
+                try {
+                    com.example.budgetapp.database.AppDatabase db = com.example.budgetapp.database.AppDatabase.getDatabase(context);
+                    List<com.example.budgetapp.database.Transaction> transactions = db.transactionDao().getAllTransactionsSync();
+                    List<com.example.budgetapp.database.AssetAccount> assets = db.assetAccountDao().getAllAssetsSync();
+                    List<com.example.budgetapp.database.Goal> goals = db.goalDao().getAllGoalsSync();
+                    uploadToWebDAV(context, url, username, password, transactions, assets, goals);
+                    prefs.edit()
+                            .putLong("webdav_last_backup_time", System.currentTimeMillis())
+                            .apply();
+                    Log.d("BackupManager", "WebDAV 自动上传成功");
+                } catch (Exception e) {
+                    Log.e("BackupManager", "WebDAV 自动上传失败: " + e.getMessage(), e);
+                }
+            } while (autoUploadPending.get());
+            autoUploadRunning.set(false);
+            if (autoUploadPending.get()) {
+                triggerAutoUploadIfEnabled(context);
             }
         }).start();
     }

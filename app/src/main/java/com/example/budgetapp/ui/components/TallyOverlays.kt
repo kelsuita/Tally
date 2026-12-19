@@ -2,6 +2,7 @@ package com.example.budgetapp.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,16 +34,20 @@ fun TallyDialog(
     val targetBackdrop = backdropOverride ?: LocalPageBackdrop.current
     val wantGlass = LocalGlassActive.current && targetBackdrop != null
     var latchedGlass by remember { mutableStateOf(wantGlass) }
-    if (!show) {
-        latchedGlass = wantGlass
+    var latchedBackdrop by remember { mutableStateOf(targetBackdrop) }
+    LaunchedEffect(show, wantGlass, targetBackdrop) {
+        if (!show) {
+            latchedGlass = wantGlass
+            latchedBackdrop = targetBackdrop
+        }
     }
-    val useGlass = latchedGlass && targetBackdrop != null
+    val useGlass = latchedGlass && latchedBackdrop != null
     if (useGlass) {
         GlassDialog(
             show = show,
             title = title,
             summary = summary,
-            backdrop = targetBackdrop,
+            backdrop = latchedBackdrop!!,
             onDismissRequest = onDismissRequest,
             onDismissFinished = onDismissFinished,
             content = content,
@@ -78,15 +83,19 @@ fun TallyBottomSheet(
     val targetBackdrop = backdropOverride ?: LocalPageBackdrop.current
     val wantGlass = LocalGlassActive.current && targetBackdrop != null
     var latchedGlass by remember { mutableStateOf(wantGlass) }
-    if (!show) {
-        latchedGlass = wantGlass
+    var latchedBackdrop by remember { mutableStateOf(targetBackdrop) }
+    LaunchedEffect(show, wantGlass, targetBackdrop) {
+        if (!show) {
+            latchedGlass = wantGlass
+            latchedBackdrop = targetBackdrop
+        }
     }
-    val useGlass = latchedGlass && targetBackdrop != null
+    val useGlass = latchedGlass && latchedBackdrop != null
     if (useGlass) {
         GlassBottomSheet(
             show = show,
             title = title,
-            backdrop = targetBackdrop,
+            backdrop = latchedBackdrop!!,
             progressiveBlur = scrollOffset != null,
             scrollOffset = scrollOffset,
             onDismissRequest = onDismissRequest,

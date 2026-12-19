@@ -45,6 +45,8 @@ public class CurrencyUtils {
         map.put("Rp", "IDR");
         map.put("RM", "MYR");
         map.put("CHF", "CHF");
+        map.put("Fr", "CHF");
+        map.put("¢", "JPY");
         map.put("₺", "TRY");
         map.put("₪", "ILS");
         map.put("kr", "SEK");  // kr 在多国使用，这里用 SEK 作为兜底

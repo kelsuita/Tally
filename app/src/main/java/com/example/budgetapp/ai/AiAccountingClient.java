@@ -461,7 +461,7 @@ public class AiAccountingClient {
         return resolveUrlWithBase(config.baseUrl, endpoint);
     }
 
-    private String resolveUrlWithBase(String baseUrl, String endpoint) throws Exception {
+    public static String resolveUrlWithBase(String baseUrl, String endpoint) throws Exception {
         String raw = baseUrl == null ? "" : baseUrl.trim();
         if (raw.isEmpty()) {
             throw new IOException("请先填写 Base URL。");

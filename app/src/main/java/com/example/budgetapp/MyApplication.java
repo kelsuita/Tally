@@ -39,6 +39,15 @@ public class MyApplication extends Application {
 
         // 0. 启动全局应用日志采集与崩溃捕获
         com.example.budgetapp.util.AutoTrackLogManager.init(this);
+        // 清理旧版字体残留与半成品下载，并修复已下载字体的 loca 标记
+        com.example.budgetapp.database.AppDatabase.databaseWriteExecutor.execute(() -> {
+            try {
+                com.example.budgetapp.ui.appearance.AppFonts.INSTANCE.clearPartials(this);
+                com.example.budgetapp.ui.appearance.AppFonts.INSTANCE.repairSerif(this);
+                com.example.budgetapp.ui.appearance.AppFonts.INSTANCE.cleanupLegacyNoto(this);
+            } catch (Throwable ignored) {
+            }
+        });
         com.example.budgetapp.util.ThemeConfig.ensureMiuixMode(this);
         try {
             com.example.budgetapp.ui.appearance.TallyAppearance ap =

@@ -18,6 +18,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -101,6 +102,11 @@ object AppFonts {
      */
     fun clearPartials(context: Context) {
         directory(context).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
+    }
+
+    fun clearSerifPartial(context: Context) {
+        val target = serifFile(context)
+        File(target.parentFile, target.name + ".part").delete()
     }
 
     fun customFile(context: Context): File = File(directory(context), CUSTOM_FILE_NAME)
@@ -405,7 +411,12 @@ object AppFonts {
     /** Bumped whenever font files change so Compose can reload the cached family. */
     val revision: StateFlow<Int> = _revision.asStateFlow()
     private fun invalidateFamilyCache() {
-        synchronized(CacheLock) { cachedChoice = -1 }
+        synchronized(CacheLock) {
+            cachedChoice = -1
+            cachedInfoFile = null
+            cachedInfoStamp = Long.MIN_VALUE
+            cachedInfo = null
+        }
         _revision.value += 1
     }
 
@@ -463,7 +474,7 @@ object AppFonts {
         DOWNLOADED_SERIF -> if (serifDownloaded(context)) {
             customWeightRange(serifFile(context)) ?: SERIF_WEIGHT_RANGE
         } else {
-            SERIF_WEIGHT_RANGE
+            null
         }
         CUSTOM -> customWeightRange(customFile(context))
         else -> null
@@ -490,9 +501,10 @@ object AppFonts {
      */
     fun lacksUiWeights(file: File, baseWeight: Int = DEFAULT_WEIGHT): Boolean {
         val range = customWeightRange(file) ?: return true
+        val clampedBase = baseWeight.coerceIn(range)
         val availableMax = range.last
         return UiWeights.any {
-            shiftedWeight(it.weight, baseWeight, availableMax, ladderScale(baseWeight)) !in range
+            shiftedWeight(it.weight, clampedBase, availableMax, ladderScale(clampedBase)) !in range
         }
     }
 
@@ -686,6 +698,9 @@ object AppFonts {
                 Typeface.createFromFile(temp)
                 if (!temp.renameTo(target)) throw IOException("cannot store font")
                 return
+            } catch (cancelled: CancellationException) {
+                temp.delete()
+                throw cancelled
             } catch (error: IOException) {
                 Log.w("AppFonts", "serif download failed via $url", error)
                 last = error

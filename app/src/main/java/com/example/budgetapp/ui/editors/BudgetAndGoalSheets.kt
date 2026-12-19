@@ -238,13 +238,14 @@ fun BudgetSettingSheet(
                             .toInstant()
                             .toEpochMilli()
                         val existingStart = prefs.getLong("budget_start_time", 0L)
-                        if (existingStart > monthStart) {
+                        if (existingStart == 0L || existingStart > monthStart) {
                             editor.putLong("budget_start_time", monthStart)
                         }
                     }
                     errorText = null
                     submitting = true
                     editor.apply()
+                    com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(context)
                     onSaved()
                     onMessage("预算设置已保存")
                     onDismiss()
@@ -431,7 +432,16 @@ fun GoalEditorSheet(
                         }
                         if (depositMode == 0) v else -v
                     }
-                    val finalSaved = (baseSaved + delta).coerceAtLeast(0.0)
+                    val combinedSaved = baseSaved + delta
+                    if (!combinedSaved.isFinite()) {
+                        errorText = "金额计算溢出，请检查输入"
+                        return@Button
+                    }
+                    if (delta < 0.0 && combinedSaved < -0.005) {
+                        errorText = "取出金额不能超过当前已存金额"
+                        return@Button
+                    }
+                    val finalSaved = combinedSaved.coerceAtLeast(0.0)
                     errorText = null
                     submitting = true
 
@@ -445,7 +455,7 @@ fun GoalEditorSheet(
                     if (editingGoal != null) {
                         copy.id = editingGoal.id
                     }
-                    val finished = if (editingGoal != null) isFinished || finalSaved >= target else finalSaved >= target
+                    val finished = if (editingGoal != null) isFinished else finalSaved >= target
                     copy.isFinished = finished
                     copy.finishedDate = if (finished) {
                         editingGoal?.finishedDate?.takeIf { it > 0L } ?: System.currentTimeMillis()

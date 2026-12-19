@@ -60,8 +60,11 @@ import com.example.budgetapp.ui.theme.LocalPageBackground
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import java.io.File
+import java.util.Collections
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -81,6 +84,9 @@ private data class ChatEntry(
     val drafts: List<TransactionDraft> = emptyList(),
     val confirmedDraftIndexes: Set<Int> = emptySet(),
 )
+
+/** 进程级幂等集合：防止截图路由在旋转/重建/从设置返回时被重复识别与重复入账。 */
+private val processedScreenshots: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
 /**
  * AI 智能记账与账单问答对话页（支持解析草稿一键确认入账、截图兜底识别、转账草稿联动）。
@@ -109,6 +115,7 @@ fun AiChatScreen(
     var showClearConfirm by remember { mutableStateOf(false) }
     var nextId by remember { mutableLongStateOf(1L) }
     val messages = remember { mutableStateListOf<ChatEntry>() }
+    val inFlightDraftKeys = remember { mutableSetOf<String>() }
 
     fun newEntry(
         isMine: Boolean,
@@ -127,25 +134,28 @@ fun AiChatScreen(
     }
 
     suspend fun commitDraft(draft: TransactionDraft): Boolean {
-        return if (draft.isTransfer && draft.fromAssetId > 0 && draft.toAssetId > 0 && draft.fromAssetId != draft.toAssetId) {
+        if (draft.isTransfer) {
+            if (draft.fromAssetId <= 0 || draft.toAssetId <= 0 || draft.fromAssetId == draft.toAssetId) {
+                return false
+            }
             val pair = withContext(Dispatchers.IO) {
                 val dao = AppDatabase.getDatabase(context.applicationContext).assetAccountDao()
                 dao.getAssetByIdSync(draft.fromAssetId) to dao.getAssetByIdSync(draft.toAssetId)
             }
             val from = pair.first
             val to = pair.second
-            if (from != null && to != null) {
-                viewModel.transferAsset(from, to, draft.amount, draft.discount, draft.note.orEmpty())
-                true
-            } else {
-                false
+            if (from == null || to == null) return false
+            return suspendCancellableCoroutine { cont ->
+                viewModel.transferAsset(from, to, draft.amount, draft.discount, draft.note.orEmpty()) { ok ->
+                    if (cont.isActive) cont.resume(ok)
+                }
             }
-        } else {
-            viewModel.addTransactionWithAssetSync(draft.toTransaction())
-            true
         }
+        viewModel.addTransactionWithAssetSync(draft.toTransaction())
+        return true
     }
 
+    // 先加载历史，再处理一次性截图识别，避免并发覆盖旧对话，也避免旋转/返回设置重复触发
     LaunchedEffect(Unit) {
         val saved = withContext(Dispatchers.IO) {
             runCatching { AiChatHistoryManager.loadMessages(context) }.getOrDefault(emptyList())
@@ -153,13 +163,11 @@ fun AiChatScreen(
         if (saved.isNotEmpty() && messages.isEmpty()) {
             saved.forEach { messages.add(newEntry(isMine = it.isMine, text = it.content.orEmpty())) }
         }
-    }
-
-    // 处理小爱截图兜底识别
-    LaunchedEffect(screenshotPath) {
         val path = screenshotPath?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
         val file = File(path)
         if (!file.exists()) return@LaunchedEffect
+        val screenshotKey = "${file.absolutePath}|${file.length()}|${file.lastModified()}"
+        if (!processedScreenshots.add(screenshotKey)) return@LaunchedEffect
         val config = AiConfig.load(context)
         if (!config.isEnabledAndReady) {
             notify("收到截图，但请先完善 AI 配置")
@@ -455,21 +463,27 @@ fun AiChatScreen(
                                         accentColor = if (confirmed) FinanceColors.income else MiuixTheme.colorScheme.primary,
                                         onClick = if (confirmed) null else {
                                             {
+                                                val draftKey = "${entry.id}_$draftIdx"
                                                 scope.launch {
                                                     val cur = messages.getOrNull(msgIdx) ?: return@launch
                                                     if (draftIdx in cur.confirmedDraftIndexes) return@launch
-                                                    val ok = commitDraft(draft)
-                                                    if (ok) {
-                                                        val freshIdx = messages.indexOfFirst { it.id == cur.id }
-                                                        if (freshIdx >= 0) {
-                                                            val latest = messages[freshIdx]
-                                                            messages[freshIdx] = latest.copy(
-                                                                confirmedDraftIndexes = latest.confirmedDraftIndexes + draftIdx,
-                                                            )
+                                                    if (!inFlightDraftKeys.add(draftKey)) return@launch
+                                                    try {
+                                                        val ok = commitDraft(draft)
+                                                        if (ok) {
+                                                            val freshIdx = messages.indexOfFirst { it.id == cur.id }
+                                                            if (freshIdx >= 0) {
+                                                                val latest = messages[freshIdx]
+                                                                messages[freshIdx] = latest.copy(
+                                                                    confirmedDraftIndexes = latest.confirmedDraftIndexes + draftIdx,
+                                                                )
+                                                            }
+                                                            notify("已入账：${if (draft.isTransfer) "资产转账" else draft.category}")
+                                                        } else {
+                                                            notify("转账或入账失败，请在记账页手动处理")
                                                         }
-                                                        notify("已入账：${if (draft.isTransfer) "资产转账" else draft.category}")
-                                                    } else {
-                                                        notify("转账账户不存在，请在记账页手动处理")
+                                                    } finally {
+                                                        inFlightDraftKeys.remove(draftKey)
                                                     }
                                                 }
                                             }

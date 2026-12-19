@@ -107,77 +107,101 @@ fun BackupSyncScreen(
 
     suspend fun persistBackupData(data: BackupData, replaceAll: Boolean): Pair<Int, Int> =
         withContext(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(context.applicationContext)
-            var txCount = 0
-            var assetCount = 0
-            db.runInTransaction {
-                val assetIdMap = HashMap<Int, Int>()
-                if (replaceAll) {
-                    db.transactionDao().deleteAll()
-                    db.assetAccountDao().deleteAll()
-                    db.goalDao().deleteAll()
-                    if (data.recurringRules != null) {
+            val prevRestoring = BackupManager.restoring
+            BackupManager.restoring = true
+            try {
+                val db = AppDatabase.getDatabase(context.applicationContext)
+                var txCount = 0
+                var assetCount = 0
+                db.runInTransaction {
+                    val assetIdMap = HashMap<Int, Int>()
+                    val txIdMap = HashMap<Int, Int>()
+                    val existingAssets = if (replaceAll) emptyList() else db.assetAccountDao().getAllAssetsSync()
+                    val existingAssetByKey = existingAssets.associateBy { (it.name ?: "") to it.type }
+                    if (replaceAll) {
+                        db.transactionDao().deleteAll()
+                        db.assetAccountDao().deleteAll()
+                        db.goalDao().deleteAll()
                         db.recurringRuleDao().deleteAll()
-                    }
-                    if (data.bigItems != null) {
                         db.bigItemDao().deleteAll()
+                        db.reimbursementRecordDao().deleteAll()
                     }
-                }
-                data.assets?.forEach { a ->
-                    val oldId = a.id
-                    a.id = 0
-                    val newId = db.assetAccountDao().insertAndGetId(a).toInt()
-                    if (oldId > 0) assetIdMap[oldId] = newId
-                    assetCount++
-                }
-                data.records?.forEach { t ->
-                    t.id = 0
-                    if (t.assetId > 0) {
-                        val mapped = assetIdMap[t.assetId]
-                        if (mapped != null) {
-                            t.assetId = mapped
-                        } else if (replaceAll) {
-                            t.assetId = 0
+                    data.assets?.forEach { a ->
+                        val oldId = a.id
+                        val existing = if (replaceAll) null else existingAssetByKey[(a.name ?: "") to a.type]
+                        if (existing != null) {
+                            if (oldId > 0) assetIdMap[oldId] = existing.id
+                            a.id = existing.id
+                        } else {
+                            a.id = 0
+                            val newId = db.assetAccountDao().insertAndGetId(a).toInt()
+                            if (oldId > 0) assetIdMap[oldId] = newId
+                            assetCount++
                         }
                     }
-                    if (t.reimburseAssetId > 0) {
-                        val mapped = assetIdMap[t.reimburseAssetId]
-                        if (mapped != null) {
-                            t.reimburseAssetId = mapped
-                        } else if (replaceAll) {
-                            t.reimburseAssetId = 0
+                    data.records?.forEach { t ->
+                        val oldTxId = t.id
+                        t.id = 0
+                        if (t.assetId > 0) {
+                            val mapped = assetIdMap[t.assetId]
+                            if (mapped != null) {
+                                t.assetId = mapped
+                            } else if (replaceAll) {
+                                t.assetId = 0
+                            }
                         }
+                        if (t.reimburseAssetId > 0) {
+                            val mapped = assetIdMap[t.reimburseAssetId]
+                            if (mapped != null) {
+                                t.reimburseAssetId = mapped
+                            } else if (replaceAll) {
+                                t.reimburseAssetId = 0
+                            }
+                        }
+                        val newTxId = db.transactionDao().insertAndReturnId(t).toInt()
+                        if (oldTxId > 0 && newTxId > 0) txIdMap[oldTxId] = newTxId
+                        txCount++
                     }
-                    db.transactionDao().insert(t)
-                    txCount++
+                    data.goals?.forEach { g ->
+                        g.id = 0
+                        db.goalDao().insert(g)
+                    }
+                    data.recurringRules?.forEach { rule ->
+                        rule.id = 0
+                        if (rule.assetId > 0) {
+                            val mapped = assetIdMap[rule.assetId]
+                            if (mapped != null) {
+                                rule.assetId = mapped
+                            } else if (replaceAll) {
+                                rule.assetId = 0
+                            }
+                        }
+                        db.recurringRuleDao().insert(rule)
+                    }
+                    data.bigItems?.forEach { item ->
+                        item.id = 0
+                        if (item.linkedTransactionId > 0) {
+                            item.linkedTransactionId = txIdMap[item.linkedTransactionId] ?: 0
+                        }
+                        db.bigItemDao().insert(item)
+                    }
                 }
-                data.goals?.forEach { g ->
-                    g.id = 0
-                    db.goalDao().insert(g)
+                if (!data.expenseCategories.isNullOrEmpty()) {
+                    CategoryManager.saveExpenseCategories(context, data.expenseCategories)
                 }
-                data.recurringRules?.forEach { rule ->
-                    rule.id = 0
-                    db.recurringRuleDao().insert(rule)
+                if (!data.incomeCategories.isNullOrEmpty()) {
+                    CategoryManager.saveIncomeCategories(context, data.incomeCategories)
                 }
-                data.bigItems?.forEach { item ->
-                    item.id = 0
-                    if (item.linkedTransactionId > 0) item.linkedTransactionId = 0
-                    db.bigItemDao().insert(item)
+                data.subCategoryMap?.forEach { (parent, subs) ->
+                    if (!parent.isNullOrBlank() && subs != null) {
+                        CategoryManager.saveSubCategories(context, parent, subs)
+                    }
                 }
+                WidgetUtils.updateAllWidgets(context.applicationContext)
+                txCount to assetCount
+            } finally {
+                BackupManager.restoring = prevRestoring
             }
-            if (!data.expenseCategories.isNullOrEmpty()) {
-                CategoryManager.saveExpenseCategories(context, data.expenseCategories)
-            }
-            if (!data.incomeCategories.isNullOrEmpty()) {
-                CategoryManager.saveIncomeCategories(context, data.incomeCategories)
-            }
-            data.subCategoryMap?.forEach { (parent, subs) ->
-                if (!parent.isNullOrBlank() && subs != null) {
-                    CategoryManager.saveSubCategories(context, parent, subs)
-                }
-            }
-            WidgetUtils.updateAllWidgets(context.applicationContext)
-            txCount to assetCount
         }
 
     fun todayTag(): String = SimpleDateFormat("yyyyMMdd_HHmm", Locale.CHINA).format(Date())
@@ -213,13 +237,20 @@ fun BackupSyncScreen(
             isBusy = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val data = BackupManager.importFromZip(context, uri)
-                    persistBackupData(data, replaceAll = true)
+                    val prevRestoring = BackupManager.restoring
+                    BackupManager.restoring = true
+                    try {
+                        val data = BackupManager.importFromZip(context, uri)
+                        persistBackupData(data, replaceAll = true)
+                    } finally {
+                        BackupManager.restoring = prevRestoring
+                    }
                 }
             }
             isBusy = false
             result.onSuccess { (txCount, assetCount) ->
                 notify("恢复完成：$txCount 笔账单，$assetCount 个账户")
+                DemoModeManager.restartToMain(context)
             }.onFailure { err ->
                 notify("导入失败：${err.message}")
             }
@@ -256,8 +287,14 @@ fun BackupSyncScreen(
             isBusy = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val data = BackupManager.importFromExcel(context, uri)
-                    persistBackupData(data, replaceAll = false)
+                    val prevRestoring = BackupManager.restoring
+                    BackupManager.restoring = true
+                    try {
+                        val data = BackupManager.importFromExcel(context, uri)
+                        persistBackupData(data, replaceAll = false)
+                    } finally {
+                        BackupManager.restoring = prevRestoring
+                    }
                 }
             }
             isBusy = false
@@ -278,20 +315,26 @@ fun BackupSyncScreen(
             isBusy = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val db = AppDatabase.getDatabase(context.applicationContext)
-                    val assets = db.assetAccountDao().allAssetsSync
-                    val data = when (source) {
-                        "WECHAT" -> BackupManager.importFromWeChat(context, uri, assets)
-                        "ALIPAY" -> BackupManager.importFromAlipay(context, uri, assets)
-                        "YIMU" -> BackupManager.importFromYimu(context, uri, assets)
-                        "BEE" -> BackupManager.importFromBeeCount(context, uri, assets)
-                        "XIAOMI" -> BackupManager.importFromXiaomi(context, uri, assets)
-                        "FEIYA" -> BackupManager.importFromFeiya(context, uri, assets)
-                        "KAPI" -> BackupManager.importFromKapi(context, uri, assets)
-                        "XIAOQING" -> BackupManager.importFromXiaoqing(context, uri, assets)
-                        else -> BackupManager.importFromVerifin(context, uri, assets)
+                    val prevRestoring = BackupManager.restoring
+                    BackupManager.restoring = true
+                    try {
+                        val db = AppDatabase.getDatabase(context.applicationContext)
+                        val assets = db.assetAccountDao().allAssetsSync
+                        val data = when (source) {
+                            "WECHAT" -> BackupManager.importFromWeChat(context, uri, assets)
+                            "ALIPAY" -> BackupManager.importFromAlipay(context, uri, assets)
+                            "YIMU" -> BackupManager.importFromYimu(context, uri, assets)
+                            "BEE" -> BackupManager.importFromBeeCount(context, uri, assets)
+                            "XIAOMI" -> BackupManager.importFromXiaomi(context, uri, assets)
+                            "FEIYA" -> BackupManager.importFromFeiya(context, uri, assets)
+                            "KAPI" -> BackupManager.importFromKapi(context, uri, assets)
+                            "XIAOQING" -> BackupManager.importFromXiaoqing(context, uri, assets)
+                            else -> BackupManager.importFromVerifin(context, uri, assets)
+                        }
+                        persistBackupData(data, replaceAll = false)
+                    } finally {
+                        BackupManager.restoring = prevRestoring
                     }
-                    persistBackupData(data, replaceAll = false)
                 }
             }
             isBusy = false
@@ -622,13 +665,20 @@ fun BackupSyncScreen(
                                 isBusy = true
                                 val res = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        val data = BackupManager.downloadFromWebDAV(context, u, usr, pwd)
-                                        persistBackupData(data, replaceAll = true)
+                                        val prevRestoring = BackupManager.restoring
+                                        BackupManager.restoring = true
+                                        try {
+                                            val data = BackupManager.downloadFromWebDAV(context, u, usr, pwd)
+                                            persistBackupData(data, replaceAll = true)
+                                        } finally {
+                                            BackupManager.restoring = prevRestoring
+                                        }
                                     }
                                 }
                                 isBusy = false
                                 res.onSuccess { (txCount, assetCount) ->
                                     notify("云端恢复完成：$txCount 笔账单，$assetCount 个账户")
+                                    DemoModeManager.restartToMain(context)
                                 }.onFailure { err ->
                                     notify("恢复失败：${err.message}")
                                 }

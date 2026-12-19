@@ -319,34 +319,60 @@ object TransactionDedupEngine {
         val db = AppDatabase.getDatabase(appCtx)
         val txDao = db.transactionDao()
         val assetDao = db.assetAccountDao()
+        val reimburseDao = db.reimbursementRecordDao()
 
         var deleted = 0
-        for (tx in toDelete) {
-            val fresh = txDao.getByIdSync(tx.id) ?: continue
-            txDao.delete(fresh)
-            deleted++
+        db.runInTransaction {
+            for (tx in toDelete) {
+                val fresh = txDao.getByIdSync(tx.id) ?: continue
+                txDao.delete(fresh)
+                deleted++
 
-            // 回滚关联资产余额（与 FinanceViewModel.deleteTransaction 保持一致）
-            if (fresh.assetId > 0 && fresh.isSettled) {
-                val acc = assetDao.getAssetByIdSync(fresh.assetId)
-                if (acc != null) {
-                    if (fresh.type == 0) {
-                        // 支出回滚：资产加回，负债（type==1）扣回
-                        if (acc.type == 1) {
-                            acc.amount = maxOf(0.0, acc.amount - fresh.amount)
-                        } else {
-                            acc.amount += fresh.amount
-                        }
-                    } else if (fresh.type == 1) {
-                        // 收入回滚：资产扣回，负债加回
-                        if (acc.type == 1) {
-                            acc.amount += fresh.amount
-                        } else {
-                            acc.amount -= fresh.amount
+                // 回滚报销入账（兼容分笔流水与旧累计字段）
+                val records = reimburseDao.getByTxIdSync(fresh.id)
+                if (records != null && records.isNotEmpty()) {
+                    for (rec in records) {
+                        if (rec.assetId <= 0 || rec.amount <= 0.0 || !rec.amount.isFinite()) continue
+                        val recAsset = assetDao.getAssetByIdSync(rec.assetId) ?: continue
+                        if (recAsset.type == 0 || recAsset.type == 3) recAsset.amount -= rec.amount
+                        else if (recAsset.type == 1 || recAsset.type == 2) recAsset.amount += rec.amount
+                        if (recAsset.amount.isFinite()) {
+                            recAsset.updateTime = System.currentTimeMillis()
+                            assetDao.update(recAsset)
                         }
                     }
-                    acc.updateTime = System.currentTimeMillis()
-                    assetDao.update(acc)
+                    reimburseDao.deleteByTxId(fresh.id)
+                } else if (fresh.reimbursedAmount > 0.004 && fresh.reimburseAssetId > 0) {
+                    val recAsset = assetDao.getAssetByIdSync(fresh.reimburseAssetId)
+                    if (recAsset != null) {
+                        if (recAsset.type == 0 || recAsset.type == 3) recAsset.amount -= fresh.reimbursedAmount
+                        else if (recAsset.type == 1 || recAsset.type == 2) recAsset.amount += fresh.reimbursedAmount
+                        if (recAsset.amount.isFinite()) {
+                            recAsset.updateTime = System.currentTimeMillis()
+                            assetDao.update(recAsset)
+                        }
+                    }
+                }
+
+                // 回滚关联资产余额（与 FinanceViewModel.revertAssetBalance 保持一致）
+                if (fresh.assetId > 0 && fresh.isSettled && fresh.amount.isFinite()) {
+                    val acc = assetDao.getAssetByIdSync(fresh.assetId)
+                    if (acc != null) {
+                        val amount = fresh.amount
+                        when (acc.type) {
+                            0, 3, 4 -> {
+                                if (fresh.type == 0 || fresh.type == 4) acc.amount += amount
+                                else if (fresh.type == 1 || fresh.type == 3) acc.amount -= amount
+                            }
+                            1, 2 -> {
+                                if (fresh.type == 0 || fresh.type == 4) acc.amount -= amount
+                                else if (fresh.type == 1 || fresh.type == 3) acc.amount += amount
+                            }
+                        }
+                        if (!acc.amount.isFinite()) acc.amount = 0.0
+                        acc.updateTime = System.currentTimeMillis()
+                        assetDao.update(acc)
+                    }
                 }
             }
         }

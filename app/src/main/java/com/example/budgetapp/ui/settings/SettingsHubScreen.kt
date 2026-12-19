@@ -3,6 +3,7 @@
 package com.example.budgetapp.ui.settings
 
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -69,6 +70,7 @@ import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
+import com.example.budgetapp.ui.theme.isWallpaperPaletteAvailable
 import com.example.budgetapp.util.LedgerManager
 import com.example.budgetapp.util.ShizukuManager
 import com.example.budgetapp.util.ThemeConfig
@@ -96,8 +98,7 @@ private data class SettingsLiveStatus(
 )
 
 private fun readSettingsLiveStatus(context: Context): SettingsLiveStatus {
-    val hasAppLock = context.getSharedPreferences(ThemeConfig.PREFS_NAME, Context.MODE_PRIVATE)
-        .getString("app_password", "").orEmpty().isNotEmpty()
+    val hasAppLock = com.example.budgetapp.util.AppPassword.isEnabled(context)
     val multiLedgerEnabled = runCatching { LedgerManager.isMultiLedgerEnabled(context) }.getOrDefault(false)
     val aiEnabled = runCatching { AiConfig.load(context).enabled }.getOrDefault(false)
     val webDavConfigured = context.getSharedPreferences("webdav_prefs", Context.MODE_PRIVATE)
@@ -256,10 +257,16 @@ fun SettingsHubScreen(
     var paneStack by remember { mutableStateOf<List<TallyRoute>>(listOf(TallyRoute.AppearanceSettings)) }
     val status = remember(refreshNonce, paneStack) { readSettingsLiveStatus(context) }
 
-    val searchScope = remember(appearance, status, shaderSupported, blurActive) {
+    val wallpaperAvailable = remember(context) { isWallpaperPaletteAvailable(context) }
+    val effectiveKeyColor = if (!wallpaperAvailable && appearance.keyColorIndex == 0) {
+        1
+    } else {
+        appearance.keyColorIndex
+    }
+    val searchScope = remember(appearance, status, shaderSupported, blurActive, effectiveKeyColor) {
         SettingsSearchScope(
             monetEnabled = appearance.monetEnabled,
-            effectiveKeyColor = appearance.keyColorIndex,
+            effectiveKeyColor = effectiveKeyColor,
             shaderSupported = shaderSupported,
             blurActive = blurActive,
             floatingNavBar = appearance.floatingNavBar,
@@ -267,6 +274,7 @@ fun SettingsHubScreen(
             multiLedgerEnabled = status.multiLedgerEnabled,
             hasAppLock = status.hasAppLock,
             aiEnabled = status.aiEnabled,
+            predictiveBackFixVisible = Build.VERSION.SDK_INT >= 34 && appearance.predictiveBackEnabled,
         )
     }
 
@@ -353,7 +361,7 @@ fun SettingsHubScreen(
             BackHandler(enabled = paneStack.size > 1 && !searchExpanded) {
                 paneStack = paneStack.dropLast(1)
             }
-            val selectedRoot = settingsRootFor(paneStack.firstOrNull() ?: TallyRoute.AppearanceSettings)
+            val selectedRoot = settingsRootFor(paneStack.lastOrNull() ?: TallyRoute.AppearanceSettings)
 
             BoxWithConstraints(
                 modifier = Modifier

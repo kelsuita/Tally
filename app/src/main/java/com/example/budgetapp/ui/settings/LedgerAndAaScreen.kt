@@ -462,10 +462,14 @@ fun AaLedgerScreen(
         { msg -> scope.launch { snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short) } }
     }
 
-    val ledger by viewModel.getLedgerByIdLive(ledgerId).observeAsStateLocal(null)
-    val members by viewModel.getAaActiveMembers(ledgerId).observeAsStateLocal(emptyList())
-    val allMembers by viewModel.getAaAllMembers(ledgerId).observeAsStateLocal(emptyList())
-    val expenses by viewModel.getAaActiveExpenses(ledgerId).observeAsStateLocal(emptyList())
+    val ledgerLive = remember(ledgerId) { viewModel.getLedgerByIdLive(ledgerId) }
+    val membersLive = remember(ledgerId) { viewModel.getAaActiveMembers(ledgerId) }
+    val allMembersLive = remember(ledgerId) { viewModel.getAaAllMembers(ledgerId) }
+    val expensesLive = remember(ledgerId) { viewModel.getAaActiveExpenses(ledgerId) }
+    val ledger by ledgerLive.observeAsStateLocal(null)
+    val members by membersLive.observeAsStateLocal(emptyList())
+    val allMembers by allMembersLive.observeAsStateLocal(emptyList())
+    val expenses by expensesLive.observeAsStateLocal(emptyList())
 
     LaunchedEffect(ledgerId) {
         viewModel.ensureDefaultAaOwnerIfEmpty(ledgerId)

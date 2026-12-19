@@ -259,10 +259,11 @@ fun AssetsPage(
                 }
             } else {
                 groupedAccounts.forEach { (groupName, groupList) ->
+                    val includedList = groupList.filter { it.isIncludedInTotal }
                     val subtotal = if (groupName == "分期计划") {
-                        groupList.sumOf { it.remainingAmount }
+                        includedList.sumOf { it.remainingAmount.coerceAtLeast(0.0) }
                     } else {
-                        groupList.sumOf { it.amount }
+                        includedList.sumOf { it.amount }
                     }
                     item(key = "group_$groupName") {
                         SmallTitle(text = "$groupName · ${formatCompactMoney(subtotal)}")
@@ -362,14 +363,14 @@ fun AssetsPage(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = item.name.ifBlank { "未命名大件" },
+                                    text = item.name?.takeIf { it.isNotBlank() } ?: "未命名大件",
                                     style = MiuixTheme.textStyles.headline2,
                                     color = MiuixTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f),
                                 )
                                 TallyTagChip(
                                     text = statusText,
-                                    selected = item.isActive,
+                                    selected = true,
                                     accentColor = statusColor,
                                 )
                             }

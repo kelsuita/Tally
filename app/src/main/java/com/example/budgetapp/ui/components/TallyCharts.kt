@@ -92,7 +92,8 @@ fun TallyDonutChart(
 ) {
     val total = remember(slices) { slices.sumOf { it.value.coerceAtLeast(0.0) }.coerceAtLeast(0.0) }
     val trackColor = MiuixTheme.colorScheme.secondaryContainer
-    val currentSelected by rememberUpdatedState(selectedIndex)
+    val safeSelected = selectedIndex?.takeIf { it in slices.indices }
+    val currentSelected by rememberUpdatedState(safeSelected)
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     Box(
@@ -158,11 +159,11 @@ fun TallyDonutChart(
                 if (rawSweep <= 0f) return@forEachIndexed
                 val effectiveGap = gap.coerceAtMost(rawSweep * 0.4f)
                 val sweep = (rawSweep - effectiveGap).coerceAtLeast(0.5f)
-                val isSelected = selectedIndex == idx
+                val isSelected = safeSelected == idx
                 val strokeW = if (isSelected) baseStroke + 6.dp.toPx() else baseStroke
                 val pad = if (isSelected) inset - 3.dp.toPx() else inset
                 drawArc(
-                    color = if (selectedIndex != null && !isSelected) slice.color.copy(alpha = 0.4f) else slice.color,
+                    color = if (safeSelected != null && !isSelected) slice.color.copy(alpha = 0.4f) else slice.color,
                     startAngle = startAngle + effectiveGap / 2f,
                     sweepAngle = sweep,
                     useCenter = false,
@@ -390,7 +391,8 @@ fun TallyBarChart(
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     Column(modifier = modifier.fillMaxWidth()) {
-        val activeBar = selectedIndex?.let { bars.getOrNull(it) }
+        val safeSelected = selectedIndex?.takeIf { it in bars.indices }
+        val activeBar = safeSelected?.let { bars.getOrNull(it) }
         Text(
             text = activeBar?.let { "${it.label}：${formatMoney(it.value)}" } ?: "点击柱条查看单月汇总",
             style = MiuixTheme.textStyles.footnote1,
@@ -430,7 +432,7 @@ fun TallyBarChart(
 
             bars.forEachIndexed { idx, bar ->
                 val left = idx * slotW + (slotW - barW) / 2f
-                val isSelected = selectedIndex == idx
+                val isSelected = safeSelected == idx
                 drawRoundRect(
                     color = trackColor.copy(alpha = 0.5f),
                     topLeft = Offset(left, 0f),
@@ -441,7 +443,7 @@ fun TallyBarChart(
                     val barH = (maxH * (bar.value / span).toFloat()).coerceAtLeast(4.dp.toPx())
                     val top = (zeroY - barH).coerceAtLeast(0f)
                     drawRoundRect(
-                        color = if (selectedIndex != null && !isSelected) barColor.copy(alpha = 0.35f) else barColor,
+                        color = if (safeSelected != null && !isSelected) barColor.copy(alpha = 0.35f) else barColor,
                         topLeft = Offset(left, top),
                         size = Size(barW, (zeroY - top).coerceAtLeast(1f)),
                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
@@ -450,7 +452,7 @@ fun TallyBarChart(
                     val barH = (maxH * (-bar.value / span).toFloat()).coerceAtLeast(4.dp.toPx())
                     val clampedH = barH.coerceAtMost(maxH - zeroY)
                     drawRoundRect(
-                        color = if (selectedIndex != null && !isSelected) negativeColor.copy(alpha = 0.35f) else negativeColor,
+                        color = if (safeSelected != null && !isSelected) negativeColor.copy(alpha = 0.35f) else negativeColor,
                         topLeft = Offset(left, zeroY),
                         size = Size(barW, clampedH.coerceAtLeast(1f)),
                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),

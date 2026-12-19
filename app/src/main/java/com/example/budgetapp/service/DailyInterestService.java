@@ -32,7 +32,18 @@ public class DailyInterestService extends BroadcastReceiver {
         if (intent == null || !ACTION_DAILY_INTEREST.equals(intent.getAction())) {
             return;
         }
+        final PendingResult pending = goAsync();
+        AppDatabase.databaseWriteExecutor.execute(() -> {
+            try {
+                processInterest(context.getApplicationContext());
+            } catch (Throwable ignored) {
+            } finally {
+                pending.finish();
+            }
+        });
+    }
 
+    private void processInterest(Context context) {
         AppDatabase database = AppDatabase.getDatabase(context);
         AssetAccountDao assetDao = database.assetAccountDao();
         TransactionDao transactionDao = database.transactionDao();
@@ -67,12 +78,24 @@ public class DailyInterestService extends BroadcastReceiver {
             double dailyRate = asset.interestRate / 100.0 / 365.0;
             double totalInterest = 0;
             double currentPrincipal = asset.amount;
-
-            for (long day = 0; day < daysToCalculate; day++) {
-                double dayInterest = currentPrincipal * dailyRate;
-                totalInterest += dayInterest;
-                currentPrincipal += dayInterest;
+            if (!Double.isFinite(currentPrincipal) || currentPrincipal <= 0.0 || !Double.isFinite(dailyRate)) {
+                continue;
             }
+
+            if (asset.isCompoundInterest) {
+                for (long day = 0; day < daysToCalculate; day++) {
+                    double dayInterest = currentPrincipal * dailyRate;
+                    totalInterest += dayInterest;
+                    currentPrincipal += dayInterest;
+                    if (!Double.isFinite(currentPrincipal)) break;
+                }
+            } else {
+                // 单利：按本金计算
+                totalInterest = currentPrincipal * dailyRate * daysToCalculate;
+                currentPrincipal = asset.amount + totalInterest;
+            }
+            if (!Double.isFinite(totalInterest) || !Double.isFinite(currentPrincipal)) continue;
+            if (totalInterest <= 0.0) continue;
 
             asset.amount = Math.round(currentPrincipal * 100.0) / 100.0;
             assetDao.update(asset);
@@ -85,6 +108,8 @@ public class DailyInterestService extends BroadcastReceiver {
                     asset.name + " 活期利息"
             );
             transaction.assetId = asset.id;
+            transaction.currencySymbol = asset.currencySymbol != null && !asset.currencySymbol.isEmpty()
+                    ? asset.currencySymbol : "¥";
             transaction.excludeFromBudget = true;
             transaction.subCategory = "";
             transactionDao.insert(transaction);
@@ -94,6 +119,10 @@ public class DailyInterestService extends BroadcastReceiver {
         }
 
         if (anyUpdated) {
+            try {
+                com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(context);
+            } catch (Throwable ignored) {
+            }
             BackupManager.triggerAutoUploadIfEnabled(context);
         }
     }

@@ -1,6 +1,7 @@
 package com.example.budgetapp.util
 
 import android.content.Context
+import com.example.budgetapp.ai.AiAccountingClient
 import com.example.budgetapp.ai.AiConfig
 import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.database.BigItem
@@ -311,10 +312,20 @@ object FinancialReportGenerator {
         for (a in allAssets) {
             if (!a.isIncludedInTotal) continue
             when (a.type) {
-                0, 3 -> positiveAssets += a.amount
+                0, 2, 3 -> positiveAssets += a.amount
                 1 -> {
-                    liabilities += a.amount
-                    if (a.amount > 0.004) creditLiabilityTotal += a.amount
+                    if (a.amount < 0.0) {
+                        // 信用卡/负债账户为负余额时视为溢缴款/净资产
+                        positiveAssets += -a.amount
+                    } else {
+                        liabilities += a.amount
+                        if (a.amount > 0.004) creditLiabilityTotal += a.amount
+                    }
+                }
+                4 -> {
+                    val remaining = a.remainingAmount.coerceAtLeast(0.0)
+                    liabilities += remaining
+                    if (remaining > 0.004) creditLiabilityTotal += remaining
                 }
             }
         }
@@ -449,8 +460,7 @@ object FinancialReportGenerator {
                 return Result.failure(IllegalStateException("AI 文本模型配置不完整，请先在 AI 设置中填写接口与密钥"))
             }
 
-            val endpoint = if (rawBase.endsWith("/chat/completions")) rawBase
-            else rawBase.trimEnd('/') + "/chat/completions"
+            val endpoint = AiAccountingClient.resolveUrlWithBase(rawBase, "/chat/completions")
 
             val summaryBuilder = StringBuilder().apply {
                 append("周期：${report.periodTitle}\n")

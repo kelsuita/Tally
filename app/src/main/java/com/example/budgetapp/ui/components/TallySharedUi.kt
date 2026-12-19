@@ -196,7 +196,13 @@ fun TallyConfirmDialog(
 ) {
     val glassActive = LocalGlassActive.current
     val backdrop = LocalPageBackdrop.current
-    val useGlass = glassActive && backdrop != null
+    var latchedGlass by remember { mutableStateOf(glassActive && backdrop != null) }
+    LaunchedEffect(show, glassActive, backdrop) {
+        if (!show) {
+            latchedGlass = glassActive && backdrop != null
+        }
+    }
+    val useGlass = latchedGlass && backdrop != null
     var confirmed by remember { mutableStateOf(false) }
     LaunchedEffect(show) {
         if (show) confirmed = false

@@ -157,6 +157,7 @@ dependencies {
 
     // Jetpack Compose & Miuix 0.9.5-rc06 (对齐星愿外观体系)
     implementation(libs.activity.compose)
+    implementation("androidx.navigationevent:navigationevent:1.2.0")
     implementation("androidx.compose.foundation:foundation:1.13.1")
     implementation("androidx.compose.ui:ui:1.13.1")
     implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")

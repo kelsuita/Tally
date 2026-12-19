@@ -1,13 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
--->
+<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- 凭据、AI Key、WebDAV 与演示模式快照不进入系统自动备份；请使用应用内 ZIP/WebDAV 备份 -->
+    <exclude domain="sharedpref" path="app_prefs.xml" />
+    <exclude domain="sharedpref" path="webdav_prefs.xml" />
+    <exclude domain="sharedpref" path="demo_backup_app_prefs.xml" />
+    <exclude domain="sharedpref" path="demo_backup_category_prefs.xml" />
+    <exclude domain="file" path="fonts/" />
 </full-backup-content>

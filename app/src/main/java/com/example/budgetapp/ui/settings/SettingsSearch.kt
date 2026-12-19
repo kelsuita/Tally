@@ -83,6 +83,7 @@ data class SettingsSearchScope(
     val multiLedgerEnabled: Boolean = false,
     val hasAppLock: Boolean = false,
     val aiEnabled: Boolean = false,
+    val predictiveBackFixVisible: Boolean = true,
 )
 
 fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> = buildList {
@@ -126,6 +127,13 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
             TallyRoute.AppearanceSettings,
             section = "主题与色彩",
         )
+        entry(
+            SettingsSearchGroup.Appearance,
+            "深色模式纯黑背景",
+            TallyRoute.AppearanceSettings,
+            summary = "OLED 屏幕下使用 #000000 纯黑画布",
+            section = "主题与色彩",
+        )
         if (scope.effectiveKeyColor != 0) {
             entry(
                 SettingsSearchGroup.Appearance,
@@ -141,13 +149,6 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
             )
         }
     }
-    entry(
-        SettingsSearchGroup.Appearance,
-        "深色模式纯黑背景",
-        TallyRoute.AppearanceSettings,
-        summary = "OLED 屏幕下使用 #000000 纯黑画布",
-        section = "主题与色彩",
-    )
     entry(
         SettingsSearchGroup.Appearance,
         "实时背景模糊",
@@ -178,13 +179,15 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         summary = "使用系统预测性返回手势动画",
         section = "交互与显示",
     )
-    entry(
-        SettingsSearchGroup.Appearance,
-        "预测性返回修复",
-        TallyRoute.AppearanceSettings,
-        summary = "部分设备缺少逐帧进度时的预览补偿",
-        section = "交互与显示",
-    )
+    if (scope.predictiveBackFixVisible) {
+        entry(
+            SettingsSearchGroup.Appearance,
+            "预测性返回修复",
+            TallyRoute.AppearanceSettings,
+            summary = "部分设备缺少逐帧进度时的预览补偿",
+            section = "交互与显示",
+        )
+    }
     entry(
         SettingsSearchGroup.Appearance,
         "边缘侧滑返回",
@@ -211,6 +214,7 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         "自定义字体",
         TallyRoute.FontSettings,
         summary = "跟随系统 / 梦源宋体 Full VF / 自定义字体导入",
+        flashKey = "字体选择",
     )
     entry(
         SettingsSearchGroup.Font,

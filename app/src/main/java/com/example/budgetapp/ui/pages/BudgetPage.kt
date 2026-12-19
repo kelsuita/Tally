@@ -118,7 +118,7 @@ fun BudgetPage(
         if (!detailedEnabled || totalBudget <= 0.0) {
             emptyList()
         } else {
-            val spentByCat = monthExpenses.groupBy { it.category ?: "其他" }
+            val spentByCat = monthExpenses.groupBy { it.category?.takeIf { c -> c.isNotBlank() } ?: "其他" }
                 .mapValues { (_, list) -> list.sumOf { it.effectiveAmount } }
             CategoryManager.getExpenseCategories(context).mapNotNull { cat ->
                 val limit = prefs.getFloat("budget_cat_$cat", 0f).toDouble()

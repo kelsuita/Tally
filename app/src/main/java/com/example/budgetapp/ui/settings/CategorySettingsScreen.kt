@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -80,10 +81,14 @@ fun CategorySettingsScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
     var lastPendingDelete by remember { mutableStateOf("") }
-    if (pendingDelete != null) lastPendingDelete = pendingDelete.orEmpty()
+    LaunchedEffect(pendingDelete) {
+        if (pendingDelete != null) lastPendingDelete = pendingDelete.orEmpty()
+    }
     var editingSubParent by remember { mutableStateOf<String?>(null) }
     var lastEditingSubParent by remember { mutableStateOf("") }
-    if (editingSubParent != null) lastEditingSubParent = editingSubParent.orEmpty()
+    LaunchedEffect(editingSubParent) {
+        if (editingSubParent != null) lastEditingSubParent = editingSubParent.orEmpty()
+    }
     var subRevision by remember { mutableIntStateOf(0) }
     val newCatState = rememberTextFieldState()
     val newSubState = rememberTextFieldState()

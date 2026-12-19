@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -242,6 +243,17 @@ fun StatsPage(
             (1..12).map { m ->
                 BarPoint("${m}月", map[m] ?: 0.0)
             }
+        }
+    }
+
+    LaunchedEffect(slices, selectedSlice) {
+        if (selectedSlice != null && selectedSlice !in slices.indices) {
+            selectedSlice = null
+        }
+    }
+    LaunchedEffect(monthlyBars, selectedBar) {
+        if (selectedBar != null && selectedBar !in monthlyBars.indices) {
+            selectedBar = null
         }
     }
 

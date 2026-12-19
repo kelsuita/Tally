@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,6 +107,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -169,6 +171,8 @@ fun TallyApp(
     onRequestBiometric: (() -> Unit)?,
 ) {
     val backStack = rememberNavBackStack<TallyRoute>(TallyRoute.Shell)
+    val scope = rememberCoroutineScope()
+    val popLock = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val pageBackground = LocalPageBackground.current
     val swipeDismiss = if (appearance.swipeBackEnabled) {
         NavSwipeDirection.LeftToRight
@@ -178,9 +182,18 @@ fun TallyApp(
 
     LaunchedEffect(requestedRoute) {
         if (requestedRoute != null) {
-            backStack.removeAll { it == requestedRoute }
-            backStack.add(requestedRoute)
+            if (backStack.lastOrNull() != requestedRoute) {
+                backStack.removeAll { it == requestedRoute }
+                backStack.add(requestedRoute)
+            }
             onConsumeRequestedRoute()
+        }
+    }
+
+    LaunchedEffect(requestedTabId, quickRecordRequested) {
+        if ((!requestedTabId.isNullOrBlank() || quickRecordRequested) && backStack.size > 1) {
+            // 小组件/快捷入口请求切 Tab 或快速记账时先回到 Shell 顶层
+            backStack.removeAll { it != TallyRoute.Shell }
         }
     }
 
@@ -189,14 +202,22 @@ fun TallyApp(
         backStack.add(route)
     }
     val popRoute: () -> Unit = {
-        if (backStack.size > 1) {
+        if (backStack.size > 1 && popLock.compareAndSet(false, true)) {
             backStack.removeLastOrNull()
+            scope.launch {
+                delay(220)
+                popLock.set(false)
+            }
         }
     }
 
     val context = LocalContext.current
     val activity = remember(context) { findComponentActivity(context) }
-    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    val imeOpen by remember(density, imeInsets) {
+        derivedStateOf { imeInsets.getBottom(density) > 0 }
+    }
     if (Build.VERSION.SDK_INT >= 34 &&
         appearance.predictiveBackEnabled &&
         appearance.predictiveBackFix &&
@@ -222,18 +243,17 @@ fun TallyApp(
                 cornerClipRadius = rememberNavSystemCornerRadius(),
             ),
             onBack = {
-                if (backStack.size > 1) {
-                    backStack.removeLastOrNull()
-                }
+                popRoute()
             },
         ) {
             entry<TallyRoute.Shell> {
+                val shellOnTop = backStack.lastOrNull() == TallyRoute.Shell
                 TallyShell(
                     viewModel = viewModel,
                     appearance = appearance,
-                    requestedTabId = requestedTabId,
+                    requestedTabId = if (shellOnTop) requestedTabId else null,
                     onConsumeRequestedTab = onConsumeRequestedTab,
-                    quickRecordRequested = quickRecordRequested,
+                    quickRecordRequested = shellOnTop && quickRecordRequested,
                     onConsumeQuickRecord = onConsumeQuickRecord,
                     onOpenSettings = { pushRoute(TallyRoute.Settings) },
                     onNavigate = pushRoute,

@@ -53,12 +53,12 @@ public class AiModelProfile {
     // 从JSON创建
     public static AiModelProfile fromJson(JSONObject json) throws JSONException {
         AiModelProfile profile = new AiModelProfile();
-        profile.id = json.getString("id");
-        profile.name = json.getString("name");
-        profile.modelName = json.getString("modelName");
-        profile.baseUrl = json.getString("baseUrl");
-        profile.apiKey = json.getString("apiKey");
-        profile.type = json.getString("type");
+        profile.id = json.optString("id", "");
+        profile.name = json.optString("name", "");
+        profile.modelName = json.optString("modelName", "");
+        profile.baseUrl = json.optString("baseUrl", "");
+        profile.apiKey = json.optString("apiKey", "");
+        profile.type = json.optString("type", "");
         return profile;
     }
     

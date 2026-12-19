@@ -213,9 +213,11 @@ object CreditCardBillingHelper {
         val prevBillEndMillis = prevBillDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val lastBillEndMillis = lastBillDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
 
-        var billedSpend = 0.0
+        var billedExpense = 0.0
+        var billedRefund = 0.0
+        var unbilledExpense = 0.0
+        var unbilledRefund = 0.0
         var repaidAfterLastBill = 0.0
-        var unbilledSpend = 0.0
         val accName = account.name?.trim().orEmpty()
 
         if (allTransactions != null) {
@@ -225,17 +227,17 @@ object CreditCardBillingHelper {
                 // 刷该信用账户的支出（不含互转）
                 if (!isTransfer && tx.assetId == account.id && tx.type == 0) {
                     if (tx.date >= prevBillEndMillis && tx.date < lastBillEndMillis) {
-                        billedSpend += tx.amount
+                        billedExpense += tx.amount
                     } else if (tx.date >= lastBillEndMillis) {
-                        unbilledSpend += tx.amount
+                        unbilledExpense += tx.amount
                     }
                 }
-                // 退款冲抵（收入关联到该信用账户）
+                // 退款冲抵（收入关联到该信用账户），先分别累计避免受日期排序影响
                 if (!isTransfer && tx.assetId == account.id && tx.type == 1) {
                     if (tx.date >= prevBillEndMillis && tx.date < lastBillEndMillis) {
-                        billedSpend = max(0.0, billedSpend - tx.amount)
+                        billedRefund += tx.amount
                     } else if (tx.date >= lastBillEndMillis) {
-                        unbilledSpend = max(0.0, unbilledSpend - tx.amount)
+                        unbilledRefund += tx.amount
                     }
                 }
                 // 上个账单日之后的还款（资产互转转入该账户，或支出备注匹配账户名）
@@ -252,6 +254,8 @@ object CreditCardBillingHelper {
             }
         }
 
+        val billedSpend = max(0.0, billedExpense - billedRefund)
+        val unbilledSpend = max(0.0, unbilledExpense - unbilledRefund)
         val currentDebt = max(0.0, account.amount)
         // 若用户未通过流水记录历史账单而直接填了账户当前待还余额，用 currentDebt 做合理兜底
         val rawStatementDue = max(0.0, billedSpend - repaidAfterLastBill)

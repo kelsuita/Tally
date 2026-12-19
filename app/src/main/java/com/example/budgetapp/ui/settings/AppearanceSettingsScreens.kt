@@ -80,7 +80,7 @@ fun AppearanceSettingsScreen(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { findComponentActivity(context) }
-    val predictiveBackAvailable = Build.VERSION.SDK_INT >= 33
+    val predictiveBackAvailable = Build.VERSION.SDK_INT >= 34
     val blurActive = LocalBlurActive.current
     val isDark = LocalIsDarkTheme.current
     val wide = isMiuixWideWindow()
@@ -250,7 +250,7 @@ fun AppearanceSettingsScreen(
                     SwitchPreference(
                         title = "预测性返回",
                         modifier = Modifier.preferenceFlashTarget("预测性返回"),
-                        summary = if (predictiveBackAvailable) "使用系统预测性返回手势动画" else "需要 Android 13 及以上系统",
+                        summary = if (predictiveBackAvailable) "使用系统预测性返回手势动画" else "需要 Android 14 及以上系统",
                         enabled = predictiveBackAvailable,
                         checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
                         onCheckedChange = { value ->

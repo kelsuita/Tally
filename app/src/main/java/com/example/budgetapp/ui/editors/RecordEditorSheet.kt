@@ -291,13 +291,14 @@ fun RecordEditorSheet(
                     TallyTagChip(
                         text = currencySymbol,
                         selected = true,
-                        onClick = { showCurrencyPicker = true },
+                        onClick = { if (editingTx?.type != 2) showCurrencyPicker = true },
                     )
                     Spacer(Modifier.width(10.dp))
                     TextField(
                         state = amountState,
                         label = "输入金额",
                         useLabelAsPlaceholder = true,
+                        enabled = editingTx?.type != 2,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -407,13 +408,13 @@ fun RecordEditorSheet(
                     TallyTagChip(
                         text = "不关联资产",
                         selected = selectedAssetId == 0,
-                        onClick = { selectedAssetId = 0 },
+                        onClick = { if (editingTx?.type != 2) selectedAssetId = 0 },
                     )
                     selectableAssets.forEach { asset ->
                         TallyTagChip(
                             text = asset.name ?: "账户",
                             selected = selectedAssetId == asset.id,
-                            onClick = { selectedAssetId = asset.id },
+                            onClick = { if (editingTx?.type != 2) selectedAssetId = asset.id },
                         )
                     }
                     if (selectedAssetId > 0 && assets.none { it.id == selectedAssetId }) {
@@ -594,7 +595,13 @@ fun RecordEditorSheet(
                     val tx = Transaction(
                         millis,
                         txType,
-                        selectedCategory.ifBlank { if (txType == 1) "其他收入" else "其他" },
+                        selectedCategory.ifBlank {
+                            when (txType) {
+                                1 -> "其他收入"
+                                2 -> "资产互转"
+                                else -> "其他"
+                            }
+                        },
                         amount,
                         noteText,
                         remarkText,
@@ -606,6 +613,18 @@ fun RecordEditorSheet(
                     tx.ledgerId = selectedLedgerId
                     tx.tags = TagManager.encodeTags(mergedTags)
                     tx.amortizeMonths = if (txType == 0) amortizeMonths else 0
+                    if (editingTx != null && editingTx.type == 2) {
+                        // 转账记录（type=2）在账单编辑器中仅允许修改时间/备注，金额/账户/分类/账本保持原值
+                        tx.amount = editingTx.amount
+                        tx.category = editingTx.category.ifBlank { "资产互转" }
+                        tx.subCategory = editingTx.subCategory
+                        tx.assetId = editingTx.assetId
+                        tx.ledgerId = editingTx.ledgerId
+                        tx.currencySymbol = editingTx.currencySymbol
+                        tx.excludeFromBudget = editingTx.excludeFromBudget
+                        tx.amortizeMonths = 0
+                        tx.tags = editingTx.tags
+                    }
                     tx.reimburseStatus = when {
                         txType != 0 -> Transaction.REIMBURSE_NONE
                         editingTx != null && editingTx.reimburseStatus == Transaction.REIMBURSE_DONE -> Transaction.REIMBURSE_DONE
@@ -750,10 +769,15 @@ fun RecordEditorSheet(
         destructive = true,
         onDismiss = { showRevokeConfirm = false },
         onConfirm = {
-            editingTx?.let {
-                viewModel.revokeTransaction(it, it.assetId)
-                onMessage("已撤回账单并恢复资产")
-                onDismiss()
+            editingTx?.let { tx ->
+                viewModel.revokeTransaction(tx, tx.assetId) { ok ->
+                    if (ok) {
+                        onMessage("已撤回账单并恢复资产")
+                        onDismiss()
+                    } else {
+                        onMessage("账单不存在或撤回失败")
+                    }
+                }
             }
         },
     )

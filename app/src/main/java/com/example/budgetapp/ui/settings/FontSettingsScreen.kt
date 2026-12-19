@@ -1,5 +1,8 @@
 package com.example.budgetapp.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -36,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.budgetapp.ui.appearance.AppFonts
 import com.example.budgetapp.ui.appearance.FontDownloads
 import com.example.budgetapp.ui.appearance.TallyAppearance
@@ -135,6 +139,22 @@ fun FontSettingsScreen(
         }
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        FontDownloads.start(context)
+    }
+    fun startSerifDownload() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            FontDownloads.start(context)
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -199,8 +219,8 @@ fun FontSettingsScreen(
     val draftWeight = weightDraft.roundToInt().coerceIn(sliderRange)
     val weightKeyPoints = remember(choice, weightRange, weightInstances) {
         when {
-            choice == AppFonts.DOWNLOADED_SERIF -> listOf(400f, 500f, 700f, 900f)
             weightRange == null -> emptyList()
+            choice == AppFonts.DOWNLOADED_SERIF -> listOf(400f, 500f, 700f, 900f)
             weightInstances.isNotEmpty() -> (
                 weightInstances.map { it.weight } + listOf(weightRange.first, weightRange.last)
                 ).distinct().sorted().map { it.toFloat() }
@@ -271,7 +291,7 @@ fun FontSettingsScreen(
                             )
                             TextButton(
                                 text = "重试",
-                                onClick = { FontDownloads.start(context) },
+                                onClick = { startSerifDownload() },
                                 colors = primaryTextButtonColors(),
                                 modifier = Modifier.weight(1f),
                             )
@@ -307,7 +327,7 @@ fun FontSettingsScreen(
                 onDismiss = { confirmSerifDownload = false },
                 onConfirm = {
                     onUpdateAppearance(appearance.copy(fontChoice = AppFonts.DOWNLOADED_SERIF))
-                    FontDownloads.start(context)
+                    startSerifDownload()
                 },
             )
 
@@ -326,14 +346,21 @@ fun FontSettingsScreen(
                 },
             )
 
-            TallyConfirmDialog(
+            TallyDialog(
                 show = importError != null,
                 title = "导入字体失败",
                 summary = importError.orEmpty(),
-                confirmText = "确定",
-                onDismiss = { importError = null },
-                onConfirm = { importError = null },
-            )
+                onDismissRequest = { importError = null },
+            ) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        text = "确定",
+                        onClick = { importError = null },
+                        colors = primaryTextButtonColors(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
 
             TallyDialog(
                 show = weightEnabled && weightDialog,
@@ -440,6 +467,8 @@ fun FontSettingsScreen(
                     modifier = Modifier.preferenceFlashTarget("字体粗细"),
                     summary = when {
                         choice == AppFonts.FOLLOW_SYSTEM -> "选择自定义或下载字体后可调整字重"
+                        choice == AppFonts.DOWNLOADED_SERIF && !serifReady ->
+                            if (downloading) "下载完成后可调节字重" else "请先下载字体后再调节字重"
                         !weightEnabled -> "当前字体仅包含单一字重，无法调节粗细"
                         else -> "拖动滑块或点击输入 100–900 的精确字重"
                     },
@@ -451,11 +480,7 @@ fun FontSettingsScreen(
                     value = weightDraft.coerceIn(sliderRange.first.toFloat(), sliderRange.last.toFloat()),
                     onValueChange = { value ->
                         weightDragging = true
-                        val weight = value.roundToInt().coerceIn(sliderRange)
-                        weightDraft = weight.toFloat()
-                        if (weight != appearance.fontWeight) {
-                            onUpdateAppearance(appearance.copy(fontWeight = weight))
-                        }
+                        weightDraft = value.roundToInt().coerceIn(sliderRange).toFloat()
                     },
                     onClick = if (weightEnabled) {
                         {
@@ -469,7 +494,13 @@ fun FontSettingsScreen(
                     holdDownState = weightHoldDown,
                     enabled = weightEnabled,
                     valueRange = sliderRange.first.toFloat()..sliderRange.last.toFloat(),
-                    onValueChangeFinished = { weightDragging = false },
+                    onValueChangeFinished = {
+                        weightDragging = false
+                        val weight = weightDraft.roundToInt().coerceIn(sliderRange)
+                        if (weight != appearance.fontWeight) {
+                            onUpdateAppearance(appearance.copy(fontWeight = weight))
+                        }
+                    },
                     steps = 0,
                     showKeyPoints = weightEnabled,
                     keyPoints = weightKeyPoints,
