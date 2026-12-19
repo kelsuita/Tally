@@ -231,8 +231,8 @@ public class XiaoxingBackupImportExtraTest {
             if ("美元测试".equals(r.note)) usdRule = r;
         }
         assertNotNull(usdRule);
-        assertEquals(20.0, usdRule.amount, 0.0001);
-        assertEquals("$", usdRule.currencySymbol);
+        assertEquals(140.0, usdRule.amount, 0.0001);
+        assertEquals("¥", usdRule.currencySymbol);
         assertEquals("DAY", usdRule.periodUnit);
         assertEquals(2, usdRule.periodInterval);
         assertEquals(ruleStartCustom, usdRule.startDate);

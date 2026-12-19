@@ -37,7 +37,7 @@ import java.util.Set;
  *
  * 处理范围：账户（含余额计算）、分类、标签快照、支出/收入/转账/借贷明细。
  * 退款子单、余额变更单（detailType=4）不单独生成账单，但参与账户余额计算；
- * 原始支出的 refundAmount 会从导入金额中扣除，与 xls 导入保持一致。
+ * 原始收支的 refundAmount 会从导入金额中扣除，与 xls 导入保持一致。
  */
 public final class XiaoxingBackupImportParser {
 
@@ -341,28 +341,26 @@ public final class XiaoxingBackupImportParser {
         long date = asLong(detail, "time");
         if (date <= 0L) return;
 
-        int currencyId = asInt(detail, "currency");
         long bookId = asLong(detail, "accountBookId");
         int bookCurrency = 0;
         Map<String, FieldValue> bookRow = bookRowsById.get(bookId);
         if (bookRow != null) {
             bookCurrency = asInt(bookRow, "currency");
         }
-        boolean baseCurrency = currencyId == bookCurrency;
-        double gross = baseCurrency
-                ? asDouble(detail, "amount")
-                : asDouble(detail, "currencyAmount");
-        String currencySymbol = currencySymbolById.getOrDefault(currencyId, "¥");
+        // 小星的 amount 是账本本位币金额（统计口径），currencyAmount 只是用户输入的原币种金额。
+        double gross = asDouble(detail, "amount");
+        String currencySymbol = currencySymbolById.getOrDefault(bookCurrency, "¥");
         String tags = buildDetailTags(detail);
         String baseRemark = normalizeRemark(asString(detail, "remark"));
-        boolean excludeFromStats = asBool(detail, "isNotInclude");
-        boolean excludeFromBudget = asBool(detail, "isReimbursement");
+        boolean notInclude = asBool(detail, "isNotInclude");
+        boolean reimbursement = asBool(detail, "isReimbursement");
+        // bx != 0 是小星报销关联/报销流程明细，小星的收支统计和预算都会排除。
+        boolean bxLinked = asInt(detail, "bx") != 0;
+        boolean excludeFromStats = notInclude || bxLinked;
+        boolean excludeFromBudget = reimbursement || bxLinked;
 
         if (detailType == 0) {
-            double refund = baseCurrency
-                    ? asDouble(detail, "refundAmount")
-                    : asDouble(detail, "refundCurrencyAmount");
-            refund = Math.max(0.0, refund);
+            double refund = Math.max(0.0, asDouble(detail, "refundAmount"));
             double netAmount = Math.max(0.0, gross - refund);
             double discount = Math.max(0.0, asDouble(detail, "preferentialAmount"));
 
@@ -398,7 +396,8 @@ public final class XiaoxingBackupImportParser {
         }
 
         if (detailType == 1) {
-            double amount = Math.abs(gross);
+            double refund = Math.max(0.0, asDouble(detail, "refundAmount"));
+            double amount = Math.max(0.0, Math.abs(gross) - refund);
             String typeName = resolveTypeName(detail);
             String itemTypeName = resolveItemTypeName(detail);
             String category;
@@ -412,9 +411,6 @@ public final class XiaoxingBackupImportParser {
             if (!subCategory.isEmpty() && subCategory.equals(category)) subCategory = "";
             ensureCategory(incCats, subCatMap, category, subCategory);
 
-            double refund = baseCurrency
-                    ? asDouble(detail, "refundAmount")
-                    : asDouble(detail, "refundCurrencyAmount");
             String shopName = resolveShopName(detail);
             List<String> meta = new ArrayList<>();
             if (!shopName.isEmpty() && !baseRemark.contains(shopName)) meta.add("商家: " + shopName);
@@ -633,13 +629,7 @@ public final class XiaoxingBackupImportParser {
     }
 
     private double displayAmount(Map<String, FieldValue> detail) {
-        int currencyId = asInt(detail, "currency");
-        int bookCurrency = 0;
-        Map<String, FieldValue> book = bookRowsById.get(asLong(detail, "accountBookId"));
-        if (book != null) bookCurrency = asInt(book, "currency");
-        return currencyId == bookCurrency
-                ? asDouble(detail, "amount")
-                : asDouble(detail, "currencyAmount");
+        return asDouble(detail, "amount");
     }
 
     private void ensureCategory(
@@ -852,12 +842,10 @@ public final class XiaoxingBackupImportParser {
             Map<String, FieldValue> bookRow = bookRowsById.get(bookId);
             if (bookRow == null) bookRow = bookRowsById.get(bookIdFromData);
             if (bookRow != null) bookCurrency = asInt(bookRow, "currency");
-            int currencyId = jsonInt(data, 0, "currency", "h");
-            double gross = jsonDouble(data, 0, "amount", "g");
-            double currencyAmount = jsonDouble(data, 0, "currencyAmount", "q");
-            double amount = currencyId == bookCurrency
-                    ? (Math.abs(gross) > 0.0001 ? gross : currencyAmount)
-                    : (Math.abs(currencyAmount) > 0.0001 ? currencyAmount : gross);
+            double baseAmount = jsonDouble(data, 0, "amount", "g");
+            double originalAmount = jsonDouble(data, 0, "currencyAmount", "q");
+            // 与小星 DetailEntity 一致：amount(g) 是账本本位币金额，currencyAmount(q) 仅为原币种输入金额。
+            double amount = Math.abs(baseAmount) > 0.0001 ? baseAmount : originalAmount;
             amount = Math.abs(amount);
             if (!Double.isFinite(amount) || amount <= 0.004) continue;
 
@@ -912,7 +900,7 @@ public final class XiaoxingBackupImportParser {
             RecurringRule rule = new RecurringRule();
             rule.type = detailType;
             rule.amount = amount;
-            rule.currencySymbol = currencySymbolById.getOrDefault(currencyId, "¥");
+            rule.currencySymbol = currencySymbolById.getOrDefault(bookCurrency, "¥");
             rule.category = category;
             rule.subCategory = subCategory;
             rule.assetId = tallyAccountId(sourceAccountId);

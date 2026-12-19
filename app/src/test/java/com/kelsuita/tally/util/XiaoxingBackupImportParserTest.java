@@ -101,7 +101,7 @@ public class XiaoxingBackupImportParserTest {
                         "currency", 0, "accountId", 5L, "account2Id", 1L,
                         "amount", 30.0, "accountAmount", 30.0, "accountAmount2", 30.0,
                         "itemTypeName", "收款"),
-                // 外币支出：账本币种为人民币时取 currencyAmount
+                // 外币支出：amount 是账本本位币金额，统计与交易金额都取 amount
                 row("id", 11L, "detailType", 0, "time", date, "accountBookId", 1L,
                         "currency", 1, "accountId", 4L, "amount", 10.0,
                         "currencyAmount", 2.5, "accountAmount", 2.5,
@@ -181,11 +181,11 @@ public class XiaoxingBackupImportParserTest {
         assertEquals(2, collect.type);
         assertEquals("张三 -> 招行储蓄卡", collect.note);
 
-        // 外币支出使用 currencyAmount
+        // 外币支出使用账本本位币 amount 与币种符号，currencyAmount 仅保留为原币输入金额
         Transaction usd = data.records.get(7);
         assertEquals(0, usd.type);
-        assertEquals("$", usd.currencySymbol);
-        assertEquals(2.5, usd.amount, 0.0001);
+        assertEquals("¥", usd.currencySymbol);
+        assertEquals(10.0, usd.amount, 0.0001);
         assertEquals("游戏", usd.category);
         assertEquals("充值", usd.subCategory);
 
@@ -239,6 +239,75 @@ public class XiaoxingBackupImportParserTest {
         // 分类回写
         assertTrue(expCats.contains("购物"));
         assertTrue(subMap.get("购物").contains("生活用品"));
+    }
+
+    @Test
+    public void mapsBaseCurrencyRefundsAndXiaoxingExclusionFlags() throws Exception {
+        long date = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                .parse("2026-12-19 12:00").getTime();
+        Map<String, List<Map<String, FieldValue>>> records = new LinkedHashMap<>();
+        records.put("CurrencyEntity", Arrays.asList(
+                row("id", 1, "code", "USD", "name", "美元"),
+                row("id", 4, "code", "JPY", "name", "日元")
+        ));
+        records.put("AccountBookEntity", Arrays.asList(
+                row("id", 1L, "currency", 0)
+        ));
+        records.put("AccountEntity", Arrays.asList(
+                row("id", 1L, "name", "招行储蓄卡", "type", 0, "currency", 0,
+                        "isRecordNetAssets", true, "isDelete", false)
+        ));
+        records.put("DetailEntity", Arrays.asList(
+                // 外币支出：统计取账本本位币 amount，不取原币 currencyAmount
+                row("id", 1L, "detailType", 0, "time", date, "accountBookId", 1L,
+                        "currency", 4, "accountId", 1L, "amount", 30.02,
+                        "currencyAmount", 720.0, "accountAmount", 30.02,
+                        "typeName", "购物", "itemTypeName", "虚拟充值"),
+                // bx != 0：报销关联的原支出与报销款收入都不计入收支/预算
+                row("id", 2L, "detailType", 0, "time", date, "accountBookId", 1L,
+                        "currency", 0, "accountId", 1L, "amount", 69.8,
+                        "accountAmount", 69.8, "bx", 2,
+                        "typeName", "居家", "itemTypeName", "水电燃气"),
+                row("id", 3L, "detailType", 1, "time", date, "accountBookId", 1L,
+                        "currency", 0, "accountId", 1L, "amount", 69.8,
+                        "accountAmount", 69.8, "bx", 2, "cycleId", 2L,
+                        "typeName", "收入", "itemTypeName", "报销款"),
+                // isReimbursement：只排除预算，统计照算
+                row("id", 4L, "detailType", 0, "time", date, "accountBookId", 1L,
+                        "currency", 0, "accountId", 1L, "amount", 100.0,
+                        "accountAmount", 100.0, "isReimbursement", true,
+                        "typeName", "购物", "itemTypeName", "生活用品"),
+                // 收入退款同样从统计金额中扣除
+                row("id", 5L, "detailType", 1, "time", date, "accountBookId", 1L,
+                        "currency", 0, "accountId", 1L, "amount", 50.0,
+                        "accountAmount", 50.0, "refundAmount", 20.0,
+                        "typeName", "收入", "itemTypeName", "红包")
+        ));
+
+        BackupData data = XiaoxingBackupImportParser.parseRecords(
+                records, new ArrayList<>(), new ArrayList<>(), new HashMap<>(), new ArrayList<>()
+        );
+        assertEquals(5, data.records.size());
+
+        Transaction foreign = data.records.get(0);
+        assertEquals(30.02, foreign.amount, 0.0001);
+        assertEquals("¥", foreign.currencySymbol);
+
+        Transaction bxExpense = data.records.get(1);
+        assertTrue(bxExpense.excludeFromStats);
+        assertTrue(bxExpense.excludeFromBudget);
+
+        Transaction bxIncome = data.records.get(2);
+        assertTrue(bxIncome.excludeFromStats);
+        assertTrue(bxIncome.excludeFromBudget);
+
+        Transaction reimburseOnly = data.records.get(3);
+        assertFalse(reimburseOnly.excludeFromStats);
+        assertTrue(reimburseOnly.excludeFromBudget);
+
+        Transaction incomeRefund = data.records.get(4);
+        assertEquals(30.0, incomeRefund.amount, 0.0001);
+        assertTrue(incomeRefund.note.contains("退款: 20.00"));
     }
 
     private static Map<String, FieldValue> row(Object... keyValues) {
