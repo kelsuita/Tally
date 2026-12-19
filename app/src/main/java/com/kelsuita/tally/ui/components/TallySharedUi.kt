@@ -1,7 +1,12 @@
 package com.kelsuita.tally.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -42,6 +47,8 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.SinkFeedback
+import top.yukonga.miuix.kmp.utils.pressable
 
 val LocalSnackbarHostState = staticCompositionLocalOf<SnackbarHostState?> { null }
 
@@ -58,14 +65,46 @@ fun TallyTagChip(
     accentColor: Color = MiuixTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = if (selected) accentColor.copy(alpha = 0.16f) else MiuixTheme.colorScheme.secondaryContainer
-    val fgColor = if (selected) accentColor else MiuixTheme.colorScheme.onSecondaryContainer
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) accentColor.copy(alpha = 0.16f) else MiuixTheme.colorScheme.secondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "TallyTagChipBackground",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (selected) accentColor else MiuixTheme.colorScheme.onSecondaryContainer,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "TallyTagChipForeground",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val sinkFeedback = remember { SinkFeedback() }
+    val localIndication = LocalIndication.current
 
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (onClick != null) {
+                    Modifier.pressable(
+                        interactionSource = interactionSource,
+                        indication = sinkFeedback,
+                        delay = null,
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .background(bgColor)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = localIndication,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

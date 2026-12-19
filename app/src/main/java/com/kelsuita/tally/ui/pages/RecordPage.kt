@@ -1,6 +1,10 @@
 package com.kelsuita.tally.ui.pages
 
 import android.content.Context
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -795,31 +800,53 @@ private fun CalendarDayCell(
     modifier: Modifier = Modifier,
 ) {
     val primary = MiuixTheme.colorScheme.primary
-    val bgColor = when {
-        isSelected -> primary
-        budgetTint != null -> budgetTint
-        else -> Color.Transparent
-    }
-    val borderMod = if (!isSelected && isToday) {
-        Modifier.border(1.dp, primary, RoundedCornerShape(10.dp))
-    } else {
-        Modifier
-    }
-    val textColor = when {
-        isSelected -> MiuixTheme.colorScheme.onPrimary
-        isToday -> primary
-        else -> MiuixTheme.colorScheme.onSurface
-    }
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> primary
+            budgetTint != null -> budgetTint
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "CalendarDayBackground",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (!isSelected && isToday) primary else Color.Transparent,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "CalendarDayBorder",
+    )
+    val textColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MiuixTheme.colorScheme.onPrimary
+            isToday -> primary
+            else -> MiuixTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "CalendarDayText",
+    )
     val amountText = when {
         expense > 0.0 -> "-${formatCompactMoney(expense, "")}"
         income > 0.0 -> "+${formatCompactMoney(income, "")}"
         else -> ""
     }
-    val amountColor = when {
-        isSelected -> MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-        expense > 0.0 -> FinanceColors.expense
-        else -> FinanceColors.income
-    }
+    val amountColor by animateColorAsState(
+        targetValue = when {
+            isSelected -> MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
+            expense > 0.0 -> FinanceColors.expense
+            else -> FinanceColors.income
+        },
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "CalendarDayAmount",
+    )
+    val repayDotColor by animateColorAsState(
+        targetValue = if (isSelected) MiuixTheme.colorScheme.onPrimary else FinanceColors.warning,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "CalendarDayRepayDot",
+    )
+    val billDotColor by animateColorAsState(
+        targetValue = if (isSelected) MiuixTheme.colorScheme.onPrimary else primary,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "CalendarDayBillDot",
+    )
 
     Box(
         modifier = modifier
@@ -827,7 +854,7 @@ private fun CalendarDayCell(
             .padding(horizontal = 1.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(bgColor)
-            .then(borderMod)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
     ) {
         if (hasRepay || hasBill) {
@@ -842,7 +869,7 @@ private fun CalendarDayCell(
                         modifier = Modifier
                             .size(5.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) MiuixTheme.colorScheme.onPrimary else FinanceColors.warning),
+                            .background(repayDotColor),
                     )
                 }
                 if (hasBill) {
@@ -850,7 +877,7 @@ private fun CalendarDayCell(
                         modifier = Modifier
                             .size(5.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) MiuixTheme.colorScheme.onPrimary else primary),
+                            .background(billDotColor),
                     )
                 }
             }
@@ -893,6 +920,16 @@ private fun LedgerOptionRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val titleColor by animateColorAsState(
+        targetValue = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "LedgerOptionTitle",
+    )
+    val checkProgress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+        label = "LedgerOptionCheck",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -905,17 +942,22 @@ private fun LedgerOptionRow(
             style = MiuixTheme.textStyles.body1.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+            color = titleColor,
             modifier = Modifier.weight(1f),
         )
-        if (selected) {
-            Icon(
-                imageVector = TallyIcons.Ok,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        Icon(
+            imageVector = TallyIcons.Ok,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.primary,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer {
+                    alpha = checkProgress
+                    val scale = 0.75f + 0.25f * checkProgress
+                    scaleX = scale
+                    scaleY = scale
+                },
+        )
     }
 }
 

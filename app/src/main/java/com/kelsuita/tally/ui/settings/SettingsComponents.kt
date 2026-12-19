@@ -1,6 +1,8 @@
 package com.kelsuita.tally.ui.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -95,6 +97,7 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 对齐星愿（Starwish）与 Miuix 0.9.5 GlassCard 的统一卡片圆角。 */
 val AppCardRadius = 20.dp
@@ -355,6 +358,16 @@ private fun ThemeModePreview(
     modifier: Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) colors.primary else Color.Transparent,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "ThemeModePreviewBorder",
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (isSelected) colors.primary else colors.onSurfaceSecondary,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "ThemeModePreviewTitle",
+    )
     TallyOverlayCard(
         modifier = modifier.semantics(mergeDescendants = true) {
             role = Role.RadioButton
@@ -363,12 +376,14 @@ private fun ThemeModePreview(
         cornerRadius = 26.dp,
         insideMargin = PaddingValues(vertical = 6.dp),
         colors = CardDefaults.defaultColors(color = Color.Transparent),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
         onClick = onClick,
     ) {
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .squircleBorder(3.dp, if (isSelected) colors.primary else Color.Transparent, 26.dp)
+                .squircleBorder(3.dp, borderColor, 26.dp)
                 .padding(6.dp)
                 .aspectRatio(if (wide) 2f else 1f)
                 .squircleClip(20.dp),
@@ -409,7 +424,7 @@ private fun ThemeModePreview(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),
-            color = if (isSelected) colors.primary else colors.onSurfaceSecondary,
+            color = titleColor,
             style = MiuixTheme.textStyles.body2,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,

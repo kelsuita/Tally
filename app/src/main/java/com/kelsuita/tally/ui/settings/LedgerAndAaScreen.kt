@@ -1,5 +1,8 @@
 package com.kelsuita.tally.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -288,6 +291,15 @@ fun LedgerManagerScreen(
                 .padding(bottom = 12.dp),
         ) {
             normalLedgers.forEachIndexed { idx, ledger ->
+                val titleColor by animateColorAsState(
+                    targetValue = if (activeLedgerId == ledger.id) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                    label = "LedgerActiveTitle",
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -303,11 +315,7 @@ fun LedgerManagerScreen(
                             Text(
                                 text = ledger.name,
                                 style = MiuixTheme.textStyles.headline2,
-                                color = if (activeLedgerId == ledger.id) {
-                                    MiuixTheme.colorScheme.primary
-                                } else {
-                                    MiuixTheme.colorScheme.onSurface
-                                },
+                                color = titleColor,
                             )
                             if (ledger.isDefault) {
                                 Spacer(Modifier.width(6.dp))
