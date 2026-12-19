@@ -11,7 +11,7 @@ import java.util.regex.Pattern
  */
 object A11yRuleEngine {
 
-    private const val MAX_CAPTURED_NODES = 180
+    private const val MAX_CAPTURED_NODES = 400
     private val AMOUNT_CLEAN_REGEX = Pattern.compile("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
 
     data class MatchResult(

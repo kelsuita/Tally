@@ -13,7 +13,7 @@ object A11yRuleRepository {
     private const val KEY_RULE_ENGINE_ENABLED = "a11y_rule_engine_enabled"
     private const val KEY_LEGACY_FALLBACK_ENABLED = "a11y_legacy_fallback_enabled"
     private const val KEY_RULES_SCHEMA_VER = "a11y_rules_builtin_ver"
-    private const val CURRENT_BUILTIN_VER = 2
+    private const val CURRENT_BUILTIN_VER = 3
     private const val RULES_FILE_NAME = "a11y_rules_v1.json"
 
     @Volatile
@@ -62,7 +62,7 @@ object A11yRuleRepository {
     }
 
     /**
-     * 内置默认规则集（完整覆盖项目原有 9 个应用、21 个支付/账单页面，可查看、开关、复制修改、一键恢复与导出）。
+     * 内置默认规则集（覆盖项目原有应用，并补充小星支持的主要电商/本地生活/短视频支付应用）。
      */
     @JvmStatic
     fun getDefaultBuiltInRules(): List<A11yRule> = listOf(
@@ -309,6 +309,19 @@ object A11yRuleRepository {
             cooldownSeconds = 5
         ),
         A11yRule(
+            id = "builtin_douyin_purchase_success",
+            name = "抖音 · 购买成功页",
+            enabled = true,
+            priority = 84,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.aweme",
+            mustContainTexts = listOf("购买成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 5
+        ),
+        A11yRule(
             id = "builtin_doushengsheng_payment",
             name = "抖省省 · 支付成功页",
             enabled = true,
@@ -384,6 +397,259 @@ object A11yRuleRepository {
             remarkSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付成功", 1),
             assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
             cooldownSeconds = 5
+        ),
+
+        // ==================== 淘宝 / 天猫 ====================
+        A11yRule(
+            id = "builtin_taobao_pay_success_order",
+            name = "淘宝 · 支付成功页（查看订单）",
+            enabled = true,
+            priority = 86,
+            isBuiltIn = true,
+            packageName = "com.taobao.taobao",
+            mustContainTexts = listOf("支付成功", "查看订单"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_taobao_pay_success_home",
+            name = "淘宝 · 支付成功页（返回首页）",
+            enabled = true,
+            priority = 86,
+            isBuiltIn = true,
+            packageName = "com.taobao.taobao",
+            mustContainTexts = listOf("支付成功", "返回首页"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_tmall_pay_success_order",
+            name = "天猫 · 支付成功页（查看订单）",
+            enabled = true,
+            priority = 86,
+            isBuiltIn = true,
+            packageName = "com.tmall.wireless",
+            mustContainTexts = listOf("支付成功", "查看订单"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_tmall_pay_success_home",
+            name = "天猫 · 支付成功页（返回首页）",
+            enabled = true,
+            priority = 86,
+            isBuiltIn = true,
+            packageName = "com.tmall.wireless",
+            mustContainTexts = listOf("支付成功", "返回首页"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            cooldownSeconds = 6
+        ),
+
+        // ==================== 大众点评 ====================
+        A11yRule(
+            id = "builtin_dianping_pay_success",
+            name = "大众点评 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.dianping.v1",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情", "订单跟踪", "消费详情", "还款详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_dianping_trade_success",
+            name = "大众点评 · 交易成功页",
+            enabled = true,
+            priority = 84,
+            isBuiltIn = true,
+            packageName = "com.dianping.v1",
+            mustContainTexts = listOf("交易成功"),
+            mustNotContainTexts = listOf("账单详情", "订单跟踪", "消费详情", "还款详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            cooldownSeconds = 6
+        ),
+
+        // ==================== 京东金融 / 京东外卖 ====================
+        A11yRule(
+            id = "builtin_jd_finance_pay_success",
+            name = "京东金融 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.jd.jrapp",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_jd_waimai_pay_success",
+            name = "京东外卖 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.jd.waimai",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            cooldownSeconds = 6
+        ),
+
+        // ==================== 抖音极速版 / 火山版 ====================
+        A11yRule(
+            id = "builtin_douyin_lite_pay_success",
+            name = "抖音极速版 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.aweme.lite",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_douyin_lite_purchase_success",
+            name = "抖音极速版 · 购买成功页",
+            enabled = true,
+            priority = 84,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.aweme.lite",
+            mustContainTexts = listOf("购买成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_douyin_live_pay_success",
+            name = "抖音火山版 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.live",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_douyin_live_purchase_success",
+            name = "抖音火山版 · 购买成功页",
+            enabled = true,
+            priority = 84,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.live",
+            mustContainTexts = listOf("购买成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_douyin_livelite_pay_success",
+            name = "抖音火山极速版 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.livelite",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_douyin_livelite_purchase_success",
+            name = "抖音火山极速版 · 购买成功页",
+            enabled = true,
+            priority = 84,
+            isBuiltIn = true,
+            packageName = "com.ss.android.ugc.livelite",
+            mustContainTexts = listOf("购买成功"),
+            mustNotContainTexts = listOf("账单详情", "消费详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+
+        // ==================== 数字人民币 ====================
+        A11yRule(
+            id = "builtin_dcep_transfer_success",
+            name = "数字人民币 · 转钱成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "cn.gov.pbc.dcep",
+            mustContainTexts = listOf("对此订单有疑问", "转钱成功"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_dcep_bank_success",
+            name = "数字人民币 · 存银行成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "cn.gov.pbc.dcep",
+            mustContainTexts = listOf("对此订单有疑问", "存银行成功"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_dcep_wallet_success",
+            name = "数字人民币 · 充钱包成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "cn.gov.pbc.dcep",
+            mustContainTexts = listOf("对此订单有疑问", "充钱包成功"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            cooldownSeconds = 6
+        ),
+
+        // ==================== 网商银行 ====================
+        A11yRule(
+            id = "builtin_mybank_pay_success",
+            name = "网商银行 · 支付成功页",
+            enabled = true,
+            priority = 85,
+            isBuiltIn = true,
+            packageName = "com.mybank.android.phone",
+            mustContainTexts = listOf("支付成功"),
+            mustNotContainTexts = listOf("账单详情"),
+            txTypeMode = A11yRule.TX_TYPE_EXPENSE,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[¥￥]\\s*([0-9]+(?:\\.[0-9]{1,2})?)"),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            cooldownSeconds = 6
         )
     )
 

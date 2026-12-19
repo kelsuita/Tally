@@ -101,8 +101,8 @@ public class SelectToSpeakService extends AccessibilityService {
     // 更新金额匹配正则：捕获金额前的1-3位非数字符号
     private final Pattern amountWithSymbolPattern = Pattern.compile("([^0-9\\s]{1,3})?\\s*([0-9,]+(\\.\\d{1,2})?)");
 
-    // 🌟 新增：定义允许无障碍服务运行的目标应用包名白名单
-    private static final Set<String> TARGET_PACKAGES = new HashSet<>(Arrays.asList(
+    // 🌟 由旧版硬编码处理器直接覆盖的包名（用于避免内置规则与硬编码处理器重复触发）
+    private static final Set<String> LEGACY_HANDLED_PACKAGES = new HashSet<>(Arrays.asList(
             "com.eg.android.AlipayGphone",       // 支付宝
             "com.tencent.mm",                    // 微信
             "com.xunmeng.pinduoduo",             // 拼多多
@@ -112,6 +112,43 @@ public class SelectToSpeakService extends AccessibilityService {
             "com.unionpay",                      // 云闪付
             "com.ss.android.ugc.lifeservices"    // 抖省省
     ));
+
+    // 🌟 定义允许无障碍服务运行的目标应用包名白名单（对齐小星支持范围）
+    private static final Set<String> TARGET_PACKAGES = new HashSet<>(Arrays.asList(
+            "com.eg.android.AlipayGphone",       // 支付宝
+            "com.tencent.mm",                    // 微信
+            "com.unionpay",                      // 云闪付
+            "com.taobao.taobao",                 // 淘宝
+            "com.tmall.wireless",                // 天猫
+            "com.xunmeng.pinduoduo",             // 拼多多
+            "com.sankuai.meituan",               // 美团
+            "com.sankuai.meituan.takeoutnew",    // 美团外卖
+            "com.sankuai.youxuan",               // 美团优选
+            "com.dianping.v1",                   // 大众点评
+            "com.jingdong.app.mall",             // 京东
+            "com.jd.jrapp",                      // 京东金融
+            "com.jd.waimai",                     // 京东外卖
+            "com.ss.android.ugc.aweme",          // 抖音
+            "com.ss.android.ugc.aweme.lite",     // 抖音极速版
+            "com.ss.android.ugc.live",           // 抖音火山版
+            "com.ss.android.ugc.livelite",       // 抖音火山极速版
+            "com.ss.android.ugc.lifeservices",   // 抖省省
+            "cn.gov.pbc.dcep",                   // 数字人民币
+            "com.mybank.android.phone",          // 网商银行
+            "com.aliyun.tongyi"                  // 通义千问
+    ));
+
+    private static boolean isMeituanPackage(String packageName) {
+        return packageName != null && packageName.contains("meituan");
+    }
+
+    private static boolean isLegacyHandledPackage(String packageName) {
+        return packageName != null && (LEGACY_HANDLED_PACKAGES.contains(packageName) || isMeituanPackage(packageName));
+    }
+
+    private static boolean isTargetPackage(String packageName) {
+        return packageName != null && (TARGET_PACKAGES.contains(packageName) || isMeituanPackage(packageName));
+    }
 
     private volatile String currentActivityName = "";
     private volatile long pendingScanFirstEventMs = 0L;
@@ -173,11 +210,11 @@ public class SelectToSpeakService extends AccessibilityService {
                         java.util.List<com.kelsuita.tally.a11y.A11yRule> prioritizedRules = new java.util.ArrayList<>();
                         boolean legacyOn = com.kelsuita.tally.a11y.A11yRuleRepository.isLegacyFallbackEnabled(SelectToSpeakService.this);
                         for (com.kelsuita.tally.a11y.A11yRule r : allRules) {
-                            // 当内置兜底引擎开启时，原有 9 个已硬编码应用的默认模板不抢占原有精细解析器；
-                            // 用户自定义（或编辑过）的规则以及关闭内置兜底时，全部按规则集优先级执行。
-                            boolean isLegacyHandledPkg = TARGET_PACKAGES.contains(r.getPackageName())
-                                    || r.getPackageName().contains("meituan");
-                            if (legacyOn && r.isBuiltIn() && isLegacyHandledPkg) {
+                            // 当内置兜底引擎开启时，原有硬编码应用已覆盖的默认模板不抢占原有精细解析器；
+                            // 抖音硬编码只覆盖支付确认弹窗，支付成功页仍交由内置规则处理。
+                            boolean isLegacyCoveredPkg = isLegacyHandledPackage(r.getPackageName())
+                                    && !"com.ss.android.ugc.aweme".equals(r.getPackageName());
+                            if (legacyOn && r.isBuiltIn() && isLegacyCoveredPkg) {
                                 continue;
                             }
                             prioritizedRules.add(r);
@@ -338,7 +375,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 // ============================
 
                 // ======= 美团专属逻辑 =======
-                if (packageName != null && packageName.contains("meituan")) {
+                if (isMeituanPackage(packageName)) {
                     if (handleMeituanPaySuccessPage(rootNode)) return;
                 }
                 // ============================
@@ -480,7 +517,7 @@ public class SelectToSpeakService extends AccessibilityService {
         if (!isLogEnabled) {
             boolean hasCustomRule = com.kelsuita.tally.a11y.A11yRuleRepository.isRuleEngineEnabled(this)
                     && com.kelsuita.tally.a11y.A11yRuleRepository.hasEnabledRuleForPackage(this, packageName);
-            boolean isTargetApp = hasCustomRule || TARGET_PACKAGES.contains(packageName) || packageName.contains("meituan");
+            boolean isTargetApp = hasCustomRule || isTargetPackage(packageName);
             if (!isTargetApp) {
                 return; // 既不在白名单，也没配置规则，也没开日志，直接抛弃事件！
             }
@@ -539,14 +576,25 @@ public class SelectToSpeakService extends AccessibilityService {
         String pkg = packageName.toLowerCase();
         if (pkg.contains("tencent.mm")) return "微信";
         if (pkg.contains("alipay")) return "支付宝";
-        if (pkg.contains("taobao")) return "淘宝";
-        if (pkg.equals("com.jingdong.app.mall")) return "京东"; // 【修改】：使用真实的京东全包名
+        if (pkg.equals("com.unionpay")) return "云闪付";
+        if (pkg.equals("com.taobao.taobao")) return "淘宝";
+        if (pkg.equals("com.tmall.wireless")) return "天猫";
+        if (pkg.equals("com.jingdong.app.mall")) return "京东";
+        if (pkg.equals("com.jd.jrapp")) return "京东金融";
+        if (pkg.equals("com.jd.waimai")) return "京东外卖";
         if (pkg.contains("pinduoduo")) return "拼多多";
         if (pkg.equals("com.ss.android.ugc.aweme")) return "抖音";
-        if (pkg.contains("meituan")) return "美团";
-        if (pkg.equals("com.aliyun.tongyi")) return "通义千问";
-        if (pkg.equals("com.unionpay")) return "云闪付";
+        if (pkg.equals("com.ss.android.ugc.aweme.lite")) return "抖音极速版";
+        if (pkg.equals("com.ss.android.ugc.live")) return "抖音火山版";
+        if (pkg.equals("com.ss.android.ugc.livelite")) return "抖音火山极速版";
         if (pkg.equals("com.ss.android.ugc.lifeservices")) return "抖省省";
+        if (pkg.contains("meituan.takeoutnew")) return "美团外卖";
+        if (pkg.contains("youxuan")) return "美团优选";
+        if (pkg.contains("meituan")) return "美团";
+        if (pkg.equals("com.dianping.v1")) return "大众点评";
+        if (pkg.equals("com.aliyun.tongyi")) return "通义千问";
+        if (pkg.equals("cn.gov.pbc.dcep")) return "数字人民币";
+        if (pkg.equals("com.mybank.android.phone")) return "网商银行";
         return "自动记账";
     }
 
@@ -1757,10 +1805,11 @@ public class SelectToSpeakService extends AccessibilityService {
 
     // 展平节点树，方便我们通过前后节点关系寻找数据（例如找 "元" 前面的数字）
     private void flattenNodes(AccessibilityNodeInfo node, List<AccessibilityNodeInfo> list) {
-        if (node == null) return;
+        if (node == null || list.size() >= 2000) return;
         list.add(node);
         int count = node.getChildCount();
         for (int i = 0; i < count; i++) {
+            if (list.size() >= 2000) break;
             flattenNodes(node.getChild(i), list);
         }
     }

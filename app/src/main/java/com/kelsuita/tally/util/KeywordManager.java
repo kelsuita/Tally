@@ -33,13 +33,25 @@ public class KeywordManager {
         Map<String, String> apps = new HashMap<>();
         apps.put(PKG_WECHAT, "微信");
         apps.put(PKG_ALIPAY, "支付宝");
-        apps.put(PKG_TAOBAO, "淘宝");
-        apps.put(PKG_JINGDONG, "京东");
-        apps.put(PKG_PINDUODUO, "拼多多");
-        apps.put(PKG_DOUYIN, "抖音");
-        apps.put(PKG_MEITUAN, "美团");
         apps.put(PKG_UNIONPAY, "云闪付");
+        apps.put(PKG_TAOBAO, "淘宝");
+        apps.put("com.tmall.wireless", "天猫");
+        apps.put(PKG_JINGDONG, "京东");
+        apps.put("com.jd.jrapp", "京东金融");
+        apps.put("com.jd.waimai", "京东外卖");
+        apps.put(PKG_PINDUODUO, "拼多多");
+        apps.put(PKG_MEITUAN, "美团");
+        apps.put("com.sankuai.meituan.takeoutnew", "美团外卖");
+        apps.put("com.sankuai.youxuan", "美团优选");
+        apps.put("com.dianping.v1", "大众点评");
+        apps.put(PKG_DOUYIN, "抖音");
+        apps.put("com.ss.android.ugc.aweme.lite", "抖音极速版");
+        apps.put("com.ss.android.ugc.live", "抖音火山版");
+        apps.put("com.ss.android.ugc.livelite", "抖音火山极速版");
         apps.put("com.ss.android.ugc.lifeservices", "抖省省");
+        apps.put("com.aliyun.tongyi", "通义千问");
+        apps.put("cn.gov.pbc.dcep", "数字人民币");
+        apps.put("com.mybank.android.phone", "网商银行");
         return apps;
     }
 
