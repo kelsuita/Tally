@@ -78,6 +78,7 @@ public class SelectToSpeakService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean isWindowShowing = false;
+    private boolean isConfirmPending = false;
     private View windowRootView;
     private View keepAliveView;
     private long lastRecordTime = 0;
@@ -419,6 +420,14 @@ public class SelectToSpeakService extends AccessibilityService {
         super.onServiceConnected();
         config = new AssistantConfig(this);
         KeywordManager.initDefaults(this);
+        if (config.isEnabled() && !Settings.canDrawOverlays(this)) {
+            com.kelsuita.tally.util.AutoTrackLogManager.addAppLog(
+                    com.kelsuita.tally.util.AutoTrackLogManager.LEVEL_WARN,
+                    com.kelsuita.tally.util.AutoTrackLogManager.MODULE_A11Y,
+                    "Overlay",
+                    "无障碍服务已连接，但未授予悬浮窗权限；命中后只能后台直接保存"
+            );
+        }
 
         try {
             AppDatabase db = AppDatabase.getDatabase(getApplicationContext());
@@ -704,7 +713,7 @@ public class SelectToSpeakService extends AccessibilityService {
     // 2. 核心主方法（必须加上 long transactionTime）
     // 【向量分类】先做语义预测，再弹窗；预测失败/超时直接走兜底分类
     private void showConfirmWindow(double amount, int type, String category, String note, int matchedAssetId, String initialSymbol, long transactionTime) {
-        if (isWindowShowing) return;
+        if (isWindowShowing || isConfirmPending) return;
 
         if (!com.kelsuita.tally.vector.VectorConfig.isEnabled(this)) {
             Log.d("AutoTrackService", "vector skip: disabled -> fallback " + category);
@@ -712,27 +721,35 @@ public class SelectToSpeakService extends AccessibilityService {
             return;
         }
 
+        isConfirmPending = true;
         final String predictText = note;
         final String fallbackCategory = category;
-        com.kelsuita.tally.vector.BgeEmbedder.get(this).executor().execute(() -> {
-            com.kelsuita.tally.vector.CategoryPredictor.Prediction p = null;
-            try {
-                p = com.kelsuita.tally.vector.CategoryPredictor.predict(this, predictText, type);
-            } catch (Throwable e) {
-                Log.w("AutoTrackService", "vector predict failed", e);
-            }
-            Log.i("AutoTrackService", "vector predict text=[" + predictText + "] fallback=" + fallbackCategory
-                    + " ready=" + com.kelsuita.tally.vector.BgeEmbedder.get(this).isReady()
-                    + " samples=" + com.kelsuita.tally.vector.CategoryVectorStore.get(this).cachedSize(type)
-                    + " result=" + (p == null ? "null" : p.toString()));
-            final com.kelsuita.tally.vector.CategoryPredictor.Prediction fp = p;
-            handler.post(() -> {
-                String cat = (fp != null && fp.category != null) ? fp.category : fallbackCategory;
-                String sub = (fp != null) ? fp.subCategory : null;
-                showConfirmWindowInternal(amount, type, cat, sub, predictText,
-                        matchedAssetId, initialSymbol, transactionTime);
+        try {
+            com.kelsuita.tally.vector.BgeEmbedder.get(this).executor().execute(() -> {
+                com.kelsuita.tally.vector.CategoryPredictor.Prediction p = null;
+                try {
+                    p = com.kelsuita.tally.vector.CategoryPredictor.predict(this, predictText, type);
+                } catch (Throwable e) {
+                    Log.w("AutoTrackService", "vector predict failed", e);
+                }
+                Log.i("AutoTrackService", "vector predict text=[" + predictText + "] fallback=" + fallbackCategory
+                        + " ready=" + com.kelsuita.tally.vector.BgeEmbedder.get(this).isReady()
+                        + " samples=" + com.kelsuita.tally.vector.CategoryVectorStore.get(this).cachedSize(type)
+                        + " result=" + (p == null ? "null" : p.toString()));
+                final com.kelsuita.tally.vector.CategoryPredictor.Prediction fp = p;
+                handler.post(() -> {
+                    isConfirmPending = false;
+                    String cat = (fp != null && fp.category != null) ? fp.category : fallbackCategory;
+                    String sub = (fp != null) ? fp.subCategory : null;
+                    showConfirmWindowInternal(amount, type, cat, sub, predictText,
+                            matchedAssetId, initialSymbol, transactionTime);
+                });
             });
-        });
+        } catch (Throwable t) {
+            isConfirmPending = false;
+            Log.w("AutoTrackService", "vector dispatch failed, using fallback", t);
+            showConfirmWindowInternal(amount, type, category, null, note, matchedAssetId, initialSymbol, transactionTime);
+        }
     }
 
     private void showConfirmWindowInternal(double amount, int type, String category, String subCategory,
@@ -756,6 +773,12 @@ public class SelectToSpeakService extends AccessibilityService {
             pendingLearnSource = com.kelsuita.tally.database.CategoryVector.SOURCE_BACKGROUND;
             pendingSuggestedCat = null;
             pendingSuggestedSub = null;
+            com.kelsuita.tally.util.AutoTrackLogManager.addAppLog(
+                    com.kelsuita.tally.util.AutoTrackLogManager.LEVEL_WARN,
+                    com.kelsuita.tally.util.AutoTrackLogManager.MODULE_A11Y,
+                    "Overlay",
+                    String.format(Locale.CHINA, "未授予悬浮窗权限，已直接后台保存：%.2f %s", amount, category)
+            );
             saveToDatabase(amount, type, category, subCategory, note + " (后台)", "", finalAssetId, initialSymbol, "", transactionTime);
             return;
         }
