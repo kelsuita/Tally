@@ -76,9 +76,13 @@ fun formatCompactMoney(amount: Double, symbol: String = "¥"): String {
     }
 }
 
-fun Transaction.isCountableExpense(): Boolean = isSettled && type == 0 && category != "资产互转"
+fun Transaction.isExpenseRecord(): Boolean = isSettled && type == 0 && category != "资产互转"
 
-fun Transaction.isCountableIncome(): Boolean = isSettled && type == 1 && category != "资产互转"
+fun Transaction.isIncomeRecord(): Boolean = isSettled && type == 1 && category != "资产互转"
+
+fun Transaction.isCountableExpense(): Boolean = isExpenseRecord() && !excludeFromStats
+
+fun Transaction.isCountableIncome(): Boolean = isIncomeRecord() && !excludeFromStats
 
 @Composable
 fun rememberSingleLineRemark(): Boolean {
@@ -255,6 +259,7 @@ fun TransactionItemRow(
 
             val hasBadges = tx.reimburseStatus != Transaction.REIMBURSE_NONE ||
                 tx.isAmortized() ||
+                tx.excludeFromStats ||
                 tx.excludeFromBudget ||
                 tags.isNotEmpty()
             if (hasBadges) {
@@ -270,6 +275,9 @@ fun TransactionItemRow(
                     }
                     if (tx.isAmortized()) {
                         InlineMetaBadge("摊销${tx.amortizeMonths}期", MiuixTheme.colorScheme.primary)
+                    }
+                    if (tx.excludeFromStats) {
+                        InlineMetaBadge("不计收支", MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
                     if (tx.excludeFromBudget) {
                         InlineMetaBadge("不计预算", MiuixTheme.colorScheme.onSurfaceVariantSummary)

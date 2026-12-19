@@ -180,7 +180,7 @@ public final class LocalLedgerContextBuilder {
 
         for (Transaction t : txs) {
             if (!t.isSettled || t.date < start || t.date > end) continue;
-            if (t.type == 2 || "资产互转".equals(t.category)) continue;
+            if (t.type == 2 || "资产互转".equals(t.category) || t.excludeFromStats) continue;
             if (t.type == 0) {
                 expense += t.amount;
                 expenseCount++;
@@ -248,7 +248,7 @@ public final class LocalLedgerContextBuilder {
         double spentForBudget = 0;
         Map<String, Double> catSpent = new HashMap<>();
         for (Transaction t : txs) {
-            if (!t.isSettled || t.type != 0 || t.excludeFromBudget || "资产互转".equals(t.category)) continue;
+            if (!t.isSettled || t.type != 0 || t.excludeFromBudget || t.excludeFromStats || "资产互转".equals(t.category)) continue;
             if (t.date >= currStart && t.date <= currEnd) {
                 spentForBudget += t.amount;
                 String cat = t.category != null ? t.category : "";
@@ -335,7 +335,7 @@ public final class LocalLedgerContextBuilder {
     private static void appendMonthlyOverview(StringBuilder sb, List<Transaction> allTxs, ZoneId zone) {
         Map<YearMonth, double[]> map = new HashMap<>(); // [expense, income, count]
         for (Transaction t : allTxs) {
-            if (!t.isSettled || t.type == 2 || "资产互转".equals(t.category)) continue;
+            if (!t.isSettled || t.type == 2 || "资产互转".equals(t.category) || t.excludeFromStats) continue;
             LocalDate d = java.time.Instant.ofEpochMilli(t.date).atZone(zone).toLocalDate();
             YearMonth ym = YearMonth.from(d);
             double[] stat = map.get(ym);
@@ -533,6 +533,7 @@ public final class LocalLedgerContextBuilder {
             Transaction t = inRange.get(i);
             String typeStr = t.type == 1 ? "收入" : (t.type == 2 ? "转账" : "支出");
             String catStr = TextUtils.isEmpty(t.subCategory) ? t.category : (t.category + "/" + t.subCategory);
+            if (t.excludeFromStats) catStr = catStr + "（不计入收支）";
             String assetStr = t.assetId > 0 ? assetNameMap.getOrDefault(t.assetId, "") : "";
             String rawNoteStr = !TextUtils.isEmpty(t.remark) ? t.remark : (t.note != null ? t.note : "");
             String noteStr = AiPrivacySanitizer.sanitizeForCloudAi(rawNoteStr);

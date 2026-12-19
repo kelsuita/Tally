@@ -52,6 +52,7 @@ public class XiaoxingImportParserTest {
         assertTrue(lunch.note.contains("客户午餐"));
         assertTrue(lunch.note.contains("商家: 天天炒饭"));
         assertEquals("出差,工作", lunch.tags);
+        assertEquals(false, lunch.excludeFromStats);
 
         // 支出：退款抵扣、预算排除、美元、新账户负债推断（花呗）
         Transaction refunded = data.records.get(1);
@@ -61,9 +62,9 @@ public class XiaoxingImportParserTest {
         assertEquals(0.0, refunded.amount, 0.0001);
         assertEquals("$", refunded.currencySymbol);
         assertTrue(refunded.excludeFromBudget);
+        assertTrue(refunded.excludeFromStats);
         assertTrue(refunded.note.contains("退款: 70.98"));
         assertTrue(refunded.note.contains("商家: 淘宝"));
-        assertTrue(refunded.note.contains("不计入收支"));
         assertTrue(refunded.note.contains("厚被子"));
         AssetAccount huabei = findAsset(data.assets, "花呗", 1);
         assertNotNull(huabei);

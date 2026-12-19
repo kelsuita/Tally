@@ -1487,7 +1487,7 @@ public class BackupManager {
         // -------------------------
         csvBuilder.append("=== 交易记录 ===\n");
         // 【修改】加入币种
-        csvBuilder.append("交易ID,时间,类型,分类,金额,资产账户,记录标识,备注,二级分类,币种\n");
+        csvBuilder.append("交易ID,时间,类型,分类,金额,资产账户,记录标识,备注,二级分类,币种,不计入预算,不计入收支\n");
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy年MM月dd日", Locale.CHINA);
 
         for (Transaction t : transactions) {
@@ -1504,7 +1504,9 @@ public class BackupManager {
             csvBuilder.append(escapeCsv(t.remark)).append(",");
             csvBuilder.append(escapeCsv(t.subCategory)).append(",");
             String currency = (t.currencySymbol == null) ? "¥" : t.currencySymbol;
-            csvBuilder.append(escapeCsv(currency)).append("\n"); // 【新增】多币种支持
+            csvBuilder.append(escapeCsv(currency)).append(",")
+                    .append(t.excludeFromBudget).append(",")
+                    .append(t.excludeFromStats).append("\n"); // 【新增】多币种支持、预算/收支排除标记
         }
 
         try (OutputStream outputStream = context.getContentResolver().openOutputStream(uri)) {
@@ -1641,6 +1643,8 @@ public class BackupManager {
                 t.remark = (row.size() > 7) ? row.get(7) : "";
                 t.subCategory = (row.size() > 8) ? row.get(8) : "";
                 t.currencySymbol = (row.size() > 9) ? row.get(9) : "¥"; // 【新增】恢复多币种
+                t.excludeFromBudget = row.size() > 10 && parseCsvBoolean(row.get(10));
+                t.excludeFromStats = row.size() > 11 && parseCsvBoolean(row.get(11));
                 t.ledgerId = com.example.budgetapp.util.LedgerManager.getDefaultLedgerIdSync(context);
                 transactions.add(t);
             } catch (Exception e) {
@@ -2228,6 +2232,12 @@ public class BackupManager {
 
     private static double parseDoubleSafe(String val) {
         try { return Double.parseDouble(val); } catch (Exception e) { return 0.0; }
+    }
+
+    private static boolean parseCsvBoolean(String val) {
+        if (val == null) return false;
+        String s = val.trim();
+        return "true".equalsIgnoreCase(s) || "1".equals(s) || "是".equals(s);
     }
     
     private static String escapeCsv(String value) {

@@ -88,8 +88,8 @@ public interface LedgerDao {
      */
     @Query("SELECT ledgerId AS ledgerId, " +
             "COUNT(*) AS transactionCount, " +
-            "COALESCE(SUM(CASE WHEN type = 0 AND category != '资产互转' THEN amount ELSE 0 END), 0) AS totalExpense, " +
-            "COALESCE(SUM(CASE WHEN type = 1 AND category != '资产互转' THEN amount ELSE 0 END), 0) AS totalIncome " +
+            "COALESCE(SUM(CASE WHEN type = 0 AND category != '资产互转' AND excludeFromStats = 0 THEN amount ELSE 0 END), 0) AS totalExpense, " +
+            "COALESCE(SUM(CASE WHEN type = 1 AND category != '资产互转' AND excludeFromStats = 0 THEN amount ELSE 0 END), 0) AS totalIncome " +
             "FROM transactions " +
             "WHERE isSettled = 1 " +
             "GROUP BY ledgerId")

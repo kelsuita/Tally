@@ -246,9 +246,6 @@ public final class XiaoxingImportParser {
             if (discount > 0.004 && netAmount <= 0.004) {
                 meta.add("优惠: " + formatAmount(discount));
             }
-            if (includeFlag.contains("不计入收支")) {
-                meta.add("不计入收支");
-            }
             String remark = joinRemark(baseRemark, meta);
 
             Transaction t = new Transaction();
@@ -263,6 +260,7 @@ public final class XiaoxingImportParser {
             t.currencySymbol = currencyToSymbol(value(row, header, "币种"));
             t.tags = encodeTags(value(row, header, "标签"));
             t.excludeFromBudget = budgetFlag.contains("不计入预算");
+            t.excludeFromStats = includeFlag.contains("不计入收支");
             transactions.add(t);
         }
     }
@@ -311,9 +309,6 @@ public final class XiaoxingImportParser {
             if (refund > 0.004) {
                 meta.add("退款: " + formatAmount(refund));
             }
-            if (includeFlag.contains("不计入收支")) {
-                meta.add("不计入收支");
-            }
             String remark = joinRemark(baseRemark, meta);
 
             Transaction t = new Transaction();
@@ -328,6 +323,7 @@ public final class XiaoxingImportParser {
             t.currencySymbol = currencyToSymbol(value(row, header, "币种"));
             t.tags = encodeTags(value(row, header, "标签"));
             t.excludeFromBudget = budgetFlag.contains("不计入预算");
+            t.excludeFromStats = includeFlag.contains("不计入收支");
             transactions.add(t);
         }
     }

@@ -121,12 +121,12 @@ object FinancialReportGenerator {
         val curList = db.transactionDao()
             .getFilteredTransactionsByLedgerSync(startMs, endMs, null, null, null, null, null, ledgerId)
             .orEmpty()
-            .filter { it.isSettled && it.type != 2 && it.category != "资产互转" }
+            .filter { it.isSettled && it.type != 2 && it.category != "资产互转" && !it.excludeFromStats }
 
         val prevList = db.transactionDao()
             .getFilteredTransactionsByLedgerSync(prevStartMs, prevEndMs, null, null, null, null, null, ledgerId)
             .orEmpty()
-            .filter { it.isSettled && it.type != 2 && it.category != "资产互转" }
+            .filter { it.isSettled && it.type != 2 && it.category != "资产互转" && !it.excludeFromStats }
 
         var totalExpense = 0.0
         var totalIncome = 0.0

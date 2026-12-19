@@ -46,6 +46,10 @@ public class Transaction {
     @androidx.room.ColumnInfo(defaultValue = "0")
     public boolean excludeFromBudget;
 
+    // 【收支统计】是否不计入收支 (默认 false，即计入收支统计)
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    public boolean excludeFromStats;
+
     // 【周期记账】是否已生效: true = 正式账单, false = 灰色预生成账单
     @androidx.room.ColumnInfo(defaultValue = "1")
     public boolean isSettled = true;
@@ -152,6 +156,7 @@ public class Transaction {
         this.subCategory = ""; // 默认为空
         this.photoPath = "";
         this.excludeFromBudget = false; // 【新增】默认为false
+        this.excludeFromStats = false; // 【收支统计】默认为false
         this.isSettled = true; // 【周期记账】默认为已生效
         this.recurringRuleId = 0;
         this.scheduledExecuteTime = 0L;

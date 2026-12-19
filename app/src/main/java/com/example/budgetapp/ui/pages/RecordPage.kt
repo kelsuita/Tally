@@ -76,6 +76,8 @@ import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.components.formatMonthYear
 import com.example.budgetapp.ui.components.isCountableExpense
 import com.example.budgetapp.ui.components.isCountableIncome
+import com.example.budgetapp.ui.components.isExpenseRecord
+import com.example.budgetapp.ui.components.isIncomeRecord
 import com.example.budgetapp.ui.components.rememberSingleLineRemark
 import com.example.budgetapp.ui.components.txAssetName
 import com.example.budgetapp.ui.components.txLocalDate
@@ -259,8 +261,8 @@ fun RecordPage(
     val selectedDayTransactions = remember(transactions, selectedDate, displayMode) {
         val all = transactions.filter { txLocalDate(it) == selectedDate }.sortedByDescending { it.date }
         when (displayMode) {
-            1 -> all.filter { it.isCountableIncome() }
-            2 -> all.filter { it.isCountableExpense() }
+            1 -> all.filter { it.isIncomeRecord() }
+            2 -> all.filter { it.isExpenseRecord() }
             3 -> all.filter { it.type == 1 && it.category.orEmpty().contains("加班") }
             4 -> all.filter { it.category.orEmpty().contains("加班") }
             else -> all

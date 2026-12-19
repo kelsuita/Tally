@@ -133,6 +133,7 @@ fun RecordEditorSheet(
     var selectedLedgerId by remember { mutableStateOf(LedgerManager.DEFAULT_LEDGER_ID) }
     var selectedDateTime by remember { mutableStateOf(LocalDateTime.now()) }
     var excludeFromBudget by remember { mutableStateOf(false) }
+    var excludeFromStats by remember { mutableStateOf(false) }
     var markPendingReimburse by remember { mutableStateOf(false) }
     var amortizeMonths by remember { mutableIntStateOf(0) }
     var syncToBigItem by remember { mutableStateOf(false) }
@@ -202,6 +203,7 @@ fun RecordEditorSheet(
                 .atZone(ZoneId.systemDefault())
                 .toLocalDateTime()
             excludeFromBudget = editingTx.excludeFromBudget
+            excludeFromStats = editingTx.excludeFromStats
             markPendingReimburse = editingTx.reimburseStatus == Transaction.REIMBURSE_PENDING
             amortizeMonths = editingTx.amortizeMonths
             targetObjectState.edit { replace(0, length, editingTx.targetObject.orEmpty()) }
@@ -209,6 +211,7 @@ fun RecordEditorSheet(
             syncToBigItem = false
             bigItemNameState.edit { replace(0, length, "") }
             showMoreOptions = editingTx.excludeFromBudget ||
+                editingTx.excludeFromStats ||
                 editingTx.reimburseStatus != Transaction.REIMBURSE_NONE ||
                 editingTx.amortizeMonths > 0
             selectedTags.clear()
@@ -234,6 +237,7 @@ fun RecordEditorSheet(
             }
             selectedDateTime = LocalDateTime.of(initialDate, LocalTime.now())
             excludeFromBudget = false
+            excludeFromStats = false
             markPendingReimburse = false
             amortizeMonths = 0
             syncToBigItem = false
@@ -684,7 +688,7 @@ fun RecordEditorSheet(
             ) {
                 SwitchPreference(
                     title = "更多选项",
-                    summary = "不计预算、报销标记、按月摊销、同步大件",
+                    summary = "不计预算、不计收支、报销标记、按月摊销、同步大件",
                     checked = showMoreOptions,
                     onCheckedChange = { showMoreOptions = it },
                 )
@@ -696,6 +700,15 @@ fun RecordEditorSheet(
                             checked = excludeFromBudget,
                             onCheckedChange = { excludeFromBudget = it },
                         )
+                        if (txType == 0 || txType == 1) {
+                            HorizontalDivider()
+                            SwitchPreference(
+                                title = "不计入收支",
+                                summary = "账单保留在明细中，但不计入收支统计、预算与汇总",
+                                checked = excludeFromStats,
+                                onCheckedChange = { excludeFromStats = it },
+                            )
+                        }
                         if (txType == 0) {
                             HorizontalDivider()
                             val isReimburseDone = editingTx?.reimburseStatus == Transaction.REIMBURSE_DONE
@@ -857,6 +870,7 @@ fun RecordEditorSheet(
                     tx.subCategory = selectedSubCategory
                     tx.currencySymbol = currencySymbol.ifBlank { "¥" }
                     tx.excludeFromBudget = excludeFromBudget
+                    tx.excludeFromStats = if (txType == 0 || txType == 1) excludeFromStats else false
                     tx.ledgerId = selectedLedgerId
                     tx.tags = TagManager.encodeTags(mergedTags)
                     tx.amortizeMonths = if (txType == 0) amortizeMonths else 0
@@ -871,6 +885,7 @@ fun RecordEditorSheet(
                         tx.ledgerId = editingTx.ledgerId
                         tx.currencySymbol = editingTx.currencySymbol
                         tx.excludeFromBudget = editingTx.excludeFromBudget
+                        tx.excludeFromStats = editingTx.excludeFromStats
                         tx.amortizeMonths = 0
                         tx.tags = editingTx.tags
                     }
