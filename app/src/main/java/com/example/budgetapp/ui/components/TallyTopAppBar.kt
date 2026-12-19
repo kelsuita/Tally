@@ -6,8 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.budgetapp.ui.theme.LocalBareContentColor
+import com.example.budgetapp.ui.theme.LocalCustomWallpaperActive
+import com.example.budgetapp.ui.theme.LocalIsDarkTheme
+import com.example.budgetapp.util.ThemeConfig
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -43,7 +48,17 @@ fun TallyTopAppBar(
     bottomContent: @Composable () -> Unit = {},
 ) {
     val effectiveExpandable = expandable && !isMiuixWideWindow()
-    val activeGlass = glass && backdrop != null && blurEnabled
+    val context = LocalContext.current
+    val wallpaperActive = LocalCustomWallpaperActive.current
+    val activeGlass = glass && backdrop != null && blurEnabled && !wallpaperActive
+    val topBarStyle = if (wallpaperActive) ThemeConfig.getMiuixTopBarStyle(context) else ThemeConfig.MIUIX_TOPBAR_NONE
+    val dark = LocalIsDarkTheme.current
+    val scrimColor = if (dark) Color.Black.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.55f)
+    val effectiveBarBackground = when {
+        !wallpaperActive -> pageBackground
+        topBarStyle == ThemeConfig.MIUIX_TOPBAR_NONE -> Color.Transparent
+        else -> scrimColor
+    }
     if (activeGlass && scrollBehavior != null) {
         if (isContentScrolled != null) {
             GlassTopAppBar(
@@ -53,7 +68,7 @@ fun TallyTopAppBar(
                 backdrop = backdrop as Backdrop,
                 isContentScrolled = isContentScrolled,
                 progressiveBlur = true,
-                bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
+                bandBrush = GlassTopAppBarDefaults.bandBrush(effectiveBarBackground),
                 scrollBehavior = scrollBehavior,
                 titleAlpha = titleAlpha,
                 centerObstructionStart = centerObstructionStart,
@@ -69,7 +84,7 @@ fun TallyTopAppBar(
                 expandable = effectiveExpandable,
                 backdrop = backdrop as Backdrop,
                 progressiveBlur = true,
-                bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
+                bandBrush = GlassTopAppBarDefaults.bandBrush(effectiveBarBackground),
                 scrollBehavior = scrollBehavior,
                 titleAlpha = titleAlpha,
                 centerObstructionStart = centerObstructionStart,
@@ -87,7 +102,7 @@ fun TallyTopAppBar(
             backdrop = backdrop as Backdrop,
             isContentScrolled = isContentScrolled ?: false,
             progressiveBlur = true,
-            bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
+            bandBrush = GlassTopAppBarDefaults.bandBrush(effectiveBarBackground),
             titleAlpha = titleAlpha,
             centerObstructionStart = centerObstructionStart,
             contentModifier = contentModifier,
@@ -97,19 +112,21 @@ fun TallyTopAppBar(
         )
     } else {
         val barBackdrop = if (blurEnabled) backdrop else null
-        val bgModifier = if (barBackdrop != null) {
-            Modifier.textureBlur(
+        val bgModifier = when {
+            wallpaperActive && topBarStyle == ThemeConfig.MIUIX_TOPBAR_NONE -> Modifier.background(Color.Transparent)
+            barBackdrop != null -> Modifier.textureBlur(
                 backdrop = barBackdrop,
                 shape = RectangleShape,
                 blurRadius = BlurDefaults.BlurRadius,
                 colors = BlurDefaults.blurColors(
-                    blendColors = listOf(BlendColorEntry(pageBackground.copy(alpha = 0.8f))),
+                    blendColors = listOf(BlendColorEntry(
+                        if (wallpaperActive) scrimColor else pageBackground.copy(alpha = 0.8f),
+                    )),
                 ),
             )
-        } else {
-            Modifier.background(pageBackground)
+            else -> Modifier.background(effectiveBarBackground)
         }
-        val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
+        val titleColor = (LocalBareContentColor.current ?: MiuixTheme.colorScheme.onSurface).copy(alpha = titleAlpha())
         TopAppBar(
             title = title,
             subtitle = subtitle,

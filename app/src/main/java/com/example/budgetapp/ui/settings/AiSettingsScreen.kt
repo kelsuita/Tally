@@ -1,5 +1,8 @@
 package com.example.budgetapp.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +37,7 @@ import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.util.PromptManager
+import com.example.budgetapp.util.ScreenshotAutoSaveManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,6 +64,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun AiSettingsScreen(
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    onOpenAiGuide: () -> Unit = {},
+    onOpenAiCategoryRules: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -73,12 +79,20 @@ fun AiSettingsScreen(
     var saveHistory by remember { mutableStateOf(AiChatHistoryManager.isSaveHistoryEnabled(context)) }
     var showPresets by remember { mutableStateOf(AiConfig.isShowPresetQuestionsEnabled(context)) }
     var silentRecord by remember { mutableStateOf(AiConfig.isSilentAiRecordingEnabled(context)) }
+    val screenshotAutoSaveManager = remember { ScreenshotAutoSaveManager(context) }
+    var screenshotAutoSave by remember { mutableStateOf(screenshotAutoSaveManager.isEnabled()) }
 
-    val baseUrlState = rememberTextFieldState(initial.effectiveTextBaseUrl.orEmpty())
-    val apiKeyState = rememberTextFieldState(initial.effectiveTextApiKey.orEmpty())
+    val baseUrlState = rememberTextFieldState(initial.baseUrl.orEmpty())
+    val apiKeyState = rememberTextFieldState(initial.apiKey.orEmpty())
     val textModelState = rememberTextFieldState(initial.textModel.orEmpty())
     val visionModelState = rememberTextFieldState(initial.visionModel.orEmpty())
     val audioModelState = rememberTextFieldState(initial.audioModel.orEmpty())
+    val textBaseUrlState = rememberTextFieldState(initial.textBaseUrl.orEmpty())
+    val textApiKeyState = rememberTextFieldState(initial.textApiKey.orEmpty())
+    val visionBaseUrlState = rememberTextFieldState(initial.visionBaseUrl.orEmpty())
+    val visionApiKeyState = rememberTextFieldState(initial.visionApiKey.orEmpty())
+    val audioBaseUrlState = rememberTextFieldState(initial.audioBaseUrl.orEmpty())
+    val audioApiKeyState = rememberTextFieldState(initial.audioApiKey.orEmpty())
 
     var isTesting by remember { mutableStateOf(false) }
     var testResultText by remember { mutableStateOf<String?>(null) }
@@ -87,18 +101,47 @@ fun AiSettingsScreen(
     val promptState = rememberTextFieldState(PromptManager.getCustomPrompt(context).orEmpty())
     val profiles = remember { mutableStateListOf<AiModelProfile>().apply { addAll(AiModelProfile.loadProfiles(context)) } }
 
+    val importPromptLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (text != null) {
+                promptState.edit { replace(0, length, text) }
+                notify("已导入提示词文件")
+            } else {
+                notify("读取提示词文件失败")
+            }
+        }
+    }
+    val exportPromptLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(promptState.text.toString())
+                    } ?: error("无法写入")
+                }.isSuccess
+            }
+            notify(if (ok) "提示词已导出" else "导出提示词失败")
+        }
+    }
+
     fun saveConfig(): AiConfig {
         val cfg = AiConfig.load(context)
         cfg.enabled = enabled
         cfg.baseUrl = baseUrlState.text.toString().trim()
         cfg.apiKey = apiKeyState.text.toString().trim()
-        // 清理旧版分模型覆写字段，确保统一配置生效
-        cfg.textBaseUrl = ""
-        cfg.textApiKey = ""
-        cfg.visionBaseUrl = ""
-        cfg.visionApiKey = ""
-        cfg.audioBaseUrl = ""
-        cfg.audioApiKey = ""
+        cfg.textBaseUrl = textBaseUrlState.text.toString().trim()
+        cfg.textApiKey = textApiKeyState.text.toString().trim()
+        cfg.visionBaseUrl = visionBaseUrlState.text.toString().trim()
+        cfg.visionApiKey = visionApiKeyState.text.toString().trim()
+        cfg.audioBaseUrl = audioBaseUrlState.text.toString().trim()
+        cfg.audioApiKey = audioApiKeyState.text.toString().trim()
         cfg.textModel = textModelState.text.toString().trim()
         cfg.visionModel = visionModelState.text.toString().trim()
         cfg.audioModel = audioModelState.text.toString().trim()
@@ -132,6 +175,33 @@ fun AiSettingsScreen(
                             .fillMaxWidth()
                             .height(160.dp),
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "当前 ${promptState.text.length} 字 · 建议不少于 50 字，留空保存将恢复默认提示词",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "提示词会在系统默认规则基础上追加，请保留账单 JSON 字段与格式要求，避免模型输出无法解析。",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(
+                            text = "导入 .txt",
+                            onClick = { importPromptLauncher.launch(arrayOf("text/plain", "*/*")) },
+                            colors = ButtonDefaults.textButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "导出 .txt",
+                            onClick = { exportPromptLauncher.launch("tally_prompt.txt") },
+                            colors = ButtonDefaults.textButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TextButton(
@@ -214,6 +284,17 @@ fun AiSettingsScreen(
                     onCheckedChange = {
                         silentRecord = it
                         AiConfig.setSilentAiRecordingEnabled(context, it)
+                    },
+                )
+                SwitchPreference(
+                    title = "截图自动保存为照片备注",
+                    modifier = Modifier.preferenceFlashTarget("截图自动保存为照片备注"),
+                    summary = "需先在「照片备注与备份」中启用备份并设置目录",
+                    checked = screenshotAutoSave,
+                    onCheckedChange = {
+                        screenshotAutoSave = it
+                        screenshotAutoSaveManager.setEnabled(it)
+                        notify(if (it) "已开启截图自动保存" else "已关闭截图自动保存")
                     },
                 )
             }
@@ -320,6 +401,60 @@ fun AiSettingsScreen(
         }
         }
 
+        CardSection(title = "高级：独立接口覆写（可选）") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "留空则使用上方共享的 Base URL / API Key；可为视觉、音频模型单独指定网关与密钥。",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    TextField(state = textBaseUrlState, label = "文本 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                    TextField(
+                        state = textApiKeyState,
+                        label = "文本 API Key 覆写",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = OutputTransformation {
+                            if (length > 0) replace(0, length, "•".repeat(length))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(state = visionBaseUrlState, label = "视觉 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                    TextField(
+                        state = visionApiKeyState,
+                        label = "视觉 API Key 覆写",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = OutputTransformation {
+                            if (length > 0) replace(0, length, "•".repeat(length))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(state = audioBaseUrlState, label = "音频 Base URL 覆写", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+                    TextField(
+                        state = audioApiKeyState,
+                        label = "音频 API Key 覆写",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        outputTransformation = OutputTransformation {
+                            if (length > 0) replace(0, length, "•".repeat(length))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
         CardSection(title = "自定义提示词") {
             Card(
                 modifier = Modifier
@@ -336,6 +471,29 @@ fun AiSettingsScreen(
                         promptState.edit { replace(0, length, PromptManager.getCustomPrompt(context).orEmpty()) }
                         showPromptSheet = true
                     },
+                )
+            }
+        }
+
+        CardSection(title = "AI 规则与帮助") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+                cornerRadius = AppCardRadius,
+            ) {
+                ArrowPreference(
+                    title = "AI 分类关键字规则",
+                    modifier = Modifier.preferenceFlashTarget("AI 分类关键字规则"),
+                    summary = "按备注关键字强制匹配分类与二级分类",
+                    onClick = onOpenAiCategoryRules,
+                )
+                ArrowPreference(
+                    title = "AI 记账使用指南",
+                    modifier = Modifier.preferenceFlashTarget("AI 记账使用指南"),
+                    summary = "配置步骤、兼容平台与常见问题",
+                    onClick = onOpenAiGuide,
                 )
             }
         }

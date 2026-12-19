@@ -16,6 +16,8 @@ import androidx.lifecycle.ViewModelProvider
 import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.appearance.TallyAppearanceStore
 import com.example.budgetapp.ui.navigation.TallyRoute
+import com.example.budgetapp.ui.settings.OnboardingPrefs
+import com.example.budgetapp.ui.settings.OnboardingScreen
 import com.example.budgetapp.ui.shell.TallyApp
 import com.example.budgetapp.ui.theme.TallyTheme
 import com.example.budgetapp.util.ThemeConfig
@@ -33,6 +35,7 @@ class MainActivity : FragmentActivity() {
     private var requestedTabId by mutableStateOf<String?>(null)
     private var requestedRoute by mutableStateOf<TallyRoute?>(null)
     private var quickRecordRequested by mutableStateOf(false)
+    private var showOnboarding by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,40 +47,50 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             handleIntent(intent)
         }
+        showOnboarding = !OnboardingPrefs.isCompleted(this)
 
         setContent {
             TallyTheme(
                 appearance = appearance,
                 monetTick = monetTick,
             ) {
-                TallyApp(
-                    viewModel = financeViewModel,
-                    appearance = appearance,
-                    onUpdateAppearance = { updated ->
-                        appearance = updated
-                        TallyAppearanceStore.save(this, updated)
-                    },
-                    requestedTabId = requestedTabId,
-                    onConsumeRequestedTab = { requestedTabId = null },
-                    requestedRoute = requestedRoute,
-                    onConsumeRequestedRoute = { requestedRoute = null },
-                    quickRecordRequested = quickRecordRequested,
-                    onConsumeQuickRecord = { quickRecordRequested = false },
-                    isLocked = isLocked,
-                    onVerifyPassword = { input ->
-                        val matched = com.example.budgetapp.util.AppPassword.verify(this, input)
-                        if (matched) {
-                            MyApplication.isUnlocked = true
-                            isLocked = false
-                        }
-                        matched
-                    },
-                    onRequestBiometric = if (canUseBiometric()) {
-                        { showBiometricPrompt() }
-                    } else {
-                        null
-                    },
-                )
+                if (showOnboarding) {
+                    OnboardingScreen(
+                        onFinish = {
+                            OnboardingPrefs.markCompleted(this)
+                            showOnboarding = false
+                        },
+                    )
+                } else {
+                    TallyApp(
+                        viewModel = financeViewModel,
+                        appearance = appearance,
+                        onUpdateAppearance = { updated ->
+                            appearance = updated
+                            TallyAppearanceStore.save(this, updated)
+                        },
+                        requestedTabId = requestedTabId,
+                        onConsumeRequestedTab = { requestedTabId = null },
+                        requestedRoute = requestedRoute,
+                        onConsumeRequestedRoute = { requestedRoute = null },
+                        quickRecordRequested = quickRecordRequested,
+                        onConsumeQuickRecord = { quickRecordRequested = false },
+                        isLocked = isLocked,
+                        onVerifyPassword = { input ->
+                            val matched = com.example.budgetapp.util.AppPassword.verify(this, input)
+                            if (matched) {
+                                MyApplication.isUnlocked = true
+                                isLocked = false
+                            }
+                            matched
+                        },
+                        onRequestBiometric = if (canUseBiometric()) {
+                            { showBiometricPrompt() }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
     }
@@ -106,6 +119,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun canUseBiometric(): Boolean {
+        if (!ThemeConfig.isBiometricEnabled(this)) return false
         val mgr = BiometricManager.from(this)
         val result = mgr.canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK,

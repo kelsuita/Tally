@@ -1,11 +1,14 @@
 package com.example.budgetapp.ui.pages
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,10 +28,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,12 +45,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.LedgerEntity
 import com.example.budgetapp.database.Transaction
@@ -71,10 +84,12 @@ import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
 import com.example.budgetapp.ui.theme.LocalShellBackdrop
 import com.example.budgetapp.ui.theme.progressAccent
+import com.example.budgetapp.util.AssistantConfig
 import com.example.budgetapp.util.CreditCardBillingHelper
 import com.example.budgetapp.util.LedgerManager
 import com.example.budgetapp.util.MonthlyBudget
 import com.example.budgetapp.util.ThemeConfig
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -89,6 +104,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -115,8 +131,34 @@ fun RecordPage(
     onEditRecord: (Transaction) -> Unit,
     onOpenAiChat: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenDetails: () -> Unit = {},
+    onRecordOvertime: (rate: Double, hours: Double, date: LocalDate) -> Unit = { _, _, _ -> },
 ) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var prefRevision by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) prefRevision++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val hideOvertime = remember(prefRevision) { ThemeConfig.isHideOvertimeEnabled(context) }
+    val showBudgetCard = remember(prefRevision) { prefs.getBoolean(MonthlyBudget.KEY_RECORD_CARD, true) }
+    val showDateBudgetTint = remember(prefRevision) { prefs.getBoolean(MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, true) }
+    val quickMode = remember(prefRevision) { prefs.getInt("quick_record_mode", 0) }
+    val minimalistMode = remember(prefRevision) { prefs.getBoolean("minimalist_mode", false) }
+    val defaultDisplayMode = remember(prefRevision) {
+        val raw = prefs.getInt("default_record_mode", 0)
+        if (hideOvertime && raw >= 3) 0 else raw.coerceIn(0, 4)
+    }
+    var displayMode by remember(prefRevision) { mutableIntStateOf(defaultDisplayMode) }
+    var showOvertimeDialog by remember { mutableStateOf(false) }
+    val overtimeRateState = rememberTextFieldState()
+    val overtimeHoursState = rememberTextFieldState("1")
+    val assistantConfig = remember { AssistantConfig(context) }
     val scrollBehavior = MiuixScrollBehavior()
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
@@ -131,6 +173,13 @@ fun RecordPage(
     var selectedDate by remember { mutableStateOf(today) }
     var weekMode by remember { mutableStateOf(false) }
     var showLedgerPicker by remember { mutableStateOf(false) }
+    fun openOvertimeDialog() {
+        val holiday = selectedDate.dayOfWeek == DayOfWeek.SATURDAY || selectedDate.dayOfWeek == DayOfWeek.SUNDAY
+        val rate = if (holiday) assistantConfig.holidayOvertimeRate else assistantConfig.weekdayOvertimeRate
+        overtimeRateState.edit { replace(0, length, if (rate > 0f) java.lang.String.format(java.util.Locale.US, "%.2f", rate).trimEnd('0').trimEnd('.') else "") }
+        overtimeHoursState.edit { replace(0, length, "1") }
+        showOvertimeDialog = true
+    }
 
     val assetsById = remember(assets) { assets.associateBy { it.id } }
 
@@ -202,8 +251,15 @@ fun RecordPage(
         }
     }
 
-    val selectedDayTransactions = remember(transactions, selectedDate) {
-        transactions.filter { txLocalDate(it) == selectedDate }.sortedByDescending { it.date }
+    val selectedDayTransactions = remember(transactions, selectedDate, displayMode) {
+        val all = transactions.filter { txLocalDate(it) == selectedDate }.sortedByDescending { it.date }
+        when (displayMode) {
+            1 -> all.filter { it.isCountableIncome() }
+            2 -> all.filter { it.isCountableExpense() }
+            3 -> all.filter { it.type == 1 && it.category.orEmpty().contains("加班") }
+            4 -> all.filter { it.category.orEmpty().contains("加班") }
+            else -> all
+        }
     }
     val dayExpense = remember(selectedDayTransactions) {
         selectedDayTransactions.filter { it.isCountableExpense() }.sumOf { it.effectiveAmount }
@@ -249,15 +305,39 @@ fun RecordPage(
                         )
                     }
                     TopBarActionButton(
+                        icon = when (quickMode) {
+                            1 -> TallyIcons.Add
+                            2 -> TallyIcons.Notes
+                            else -> TallyIcons.TabDetails
+                        },
+                        contentDescription = "快捷操作",
+                        onClick = {
+                            when (quickMode) {
+                                1 -> onAddRecord(selectedDate)
+                                2 -> onOpenAiChat()
+                                else -> onOpenDetails()
+                            }
+                        },
+                    )
+                    if (!hideOvertime) {
+                        TopBarActionButton(
+                            icon = TallyIcons.Timer,
+                            contentDescription = "记加班",
+                            onClick = { openOvertimeDialog() },
+                        )
+                    }
+                    TopBarActionButton(
                         icon = TallyIcons.Notes,
                         contentDescription = "AI 记账助手",
                         onClick = onOpenAiChat,
                     )
-                    TopBarActionButton(
-                        icon = TallyIcons.Settings,
-                        contentDescription = "设置",
-                        onClick = onOpenSettings,
-                    )
+                    if (!minimalistMode) {
+                        TopBarActionButton(
+                            icon = TallyIcons.Settings,
+                            contentDescription = "设置",
+                            onClick = onOpenSettings,
+                        )
+                    }
                 },
             )
         },
@@ -309,12 +389,37 @@ fun RecordPage(
                 )
             }
 
+            item(key = "mode_filter") {
+                val modeLabels = if (hideOvertime) listOf("结余", "收入", "支出") else listOf("结余", "收入", "支出", "加班工资", "加班工时")
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    modeLabels.forEachIndexed { idx, label ->
+                        TallyTagChip(
+                            text = label,
+                            selected = displayMode.coerceAtMost(modeLabels.lastIndex) == idx,
+                            onClick = { displayMode = idx },
+                        )
+                    }
+                }
+            }
+
             item(key = "hero") {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = 12.dp)
+                        .pointerInput(minimalistMode) {
+                            detectTapGestures(onLongPress = {
+                                if (minimalistMode) onOpenSettings()
+                            })
+                        },
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
@@ -346,7 +451,7 @@ fun RecordPage(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        if (monthBudget > 0.0) {
+                        if (showBudgetCard && monthBudget > 0.0) {
                             Spacer(Modifier.height(14.dp))
                             val ratio = (budgetSpent / monthBudget).toFloat().coerceIn(0f, 1f)
                             val indicatorColor = when {
@@ -440,6 +545,15 @@ fun RecordPage(
                                         val inc = dailyIncomeMap[date] ?: 0.0
                                         val hasRepay = repayDates.contains(date)
                                         val hasBill = billDates.contains(date)
+                                        val dailyBudget = if (monthBudget > 0.0) monthBudget / YearMonth.from(date).lengthOfMonth() else 0.0
+                                        val budgetTint = if (showDateBudgetTint && dailyBudget > 0.0 && exp > 0.0) {
+                                            val ratio = exp / dailyBudget
+                                            when {
+                                                ratio > 1.5 -> FinanceColors.destructive.copy(alpha = 0.18f)
+                                                ratio > 1.0 -> FinanceColors.warning.copy(alpha = 0.16f)
+                                                else -> MiuixTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                            }
+                                        } else null
                                         CalendarDayCell(
                                             date = date,
                                             isSelected = isSelected,
@@ -448,6 +562,7 @@ fun RecordPage(
                                             income = inc,
                                             hasRepay = hasRepay,
                                             hasBill = hasBill,
+                                            budgetTint = budgetTint,
                                             onClick = {
                                                 selectedDate = date
                                                 if (YearMonth.from(date) != currentMonth) {
@@ -561,6 +676,61 @@ fun RecordPage(
             )
         }
     }
+    TallyDialog(
+        show = showOvertimeDialog,
+        title = "记录加班",
+        summary = "${selectedDate} · ${if (selectedDate.dayOfWeek == DayOfWeek.SATURDAY || selectedDate.dayOfWeek == DayOfWeek.SUNDAY) "节假日/周末时薪" else "工作日时薪"}",
+        backdropOverride = shellBackdrop,
+        onDismissRequest = { showOvertimeDialog = false },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val rate = overtimeRateState.text.toString().toDoubleOrNull() ?: 0.0
+            val hours = overtimeHoursState.text.toString().toDoubleOrNull() ?: 0.0
+            TextField(
+                state = overtimeRateState,
+                label = "时薪（元/小时）",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            TextField(
+                state = overtimeHoursState,
+                label = "加班时长（小时）",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "加班工资：${formatMoney(rate * hours)}",
+                style = MiuixTheme.textStyles.body1,
+                color = FinanceColors.income,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                TextButton(
+                    text = "取消",
+                    onClick = { showOvertimeDialog = false },
+                    colors = ButtonDefaults.textButtonColors(),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "记录",
+                    onClick = {
+                        if (rate <= 0.0 || !rate.isFinite()) return@TextButton
+                        if (hours <= 0.0 || !hours.isFinite()) return@TextButton
+                        onRecordOvertime(rate, hours, selectedDate)
+                        showOvertimeDialog = false
+                    },
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
         }
     }
     }
@@ -575,11 +745,16 @@ private fun CalendarDayCell(
     income: Double,
     hasRepay: Boolean,
     hasBill: Boolean,
+    budgetTint: Color? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val primary = MiuixTheme.colorScheme.primary
-    val bgColor = if (isSelected) primary else Color.Transparent
+    val bgColor = when {
+        isSelected -> primary
+        budgetTint != null -> budgetTint
+        else -> Color.Transparent
+    }
     val borderMod = if (!isSelected && isToday) {
         Modifier.border(1.dp, primary, RoundedCornerShape(10.dp))
     } else {

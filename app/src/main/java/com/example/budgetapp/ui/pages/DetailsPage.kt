@@ -1,5 +1,6 @@
 package com.example.budgetapp.ui.pages
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +51,7 @@ import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.PeriodStepperRow
 import com.example.budgetapp.ui.components.TallyBottomSheet
+import com.example.budgetapp.ui.components.TallyFab
 import com.example.budgetapp.ui.components.TallySegmentedTabs
 import com.example.budgetapp.ui.components.TallyTagChip
 import com.example.budgetapp.ui.components.TallyTopAppBar
@@ -103,9 +106,15 @@ fun DetailsPage(
     transactions: List<Transaction>,
     assets: List<AssetAccount>,
     bottomClearance: Dp,
+    onAddRecord: (LocalDate) -> Unit = {},
     onEditRecord: (Transaction) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val showQuickButton = remember {
+        context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            .getBoolean("details_quick_button", true)
+    }
     val focusManager = LocalFocusManager.current
     val scrollBehavior = MiuixScrollBehavior()
     val blurActive = LocalBlurActive.current
@@ -241,8 +250,18 @@ fun DetailsPage(
                 },
             )
         },
+        floatingActionButton = {
+            if (showQuickButton) {
+                TallyFab(
+                    icon = TallyIcons.Add,
+                    contentDescription = "记一笔",
+                    onClick = { onAddRecord(LocalDate.now()) },
+                    modifier = Modifier.padding(bottom = bottomClearance),
+                )
+            }
+        },
     ) { innerPadding ->
-        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + 16.dp)
+        val contentPadding = combineScrollPadding(innerPadding, extraBottom = bottomClearance + if (showQuickButton) 80.dp else 16.dp)
         Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier

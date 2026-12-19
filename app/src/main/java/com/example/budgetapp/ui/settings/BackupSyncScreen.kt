@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.budgetapp.BackupData
 import com.example.budgetapp.BackupManager
 import com.example.budgetapp.database.AppDatabase
+import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyBottomSheet
 import com.example.budgetapp.ui.components.TallyConfirmDialog
 import com.example.budgetapp.ui.components.TallySecondaryScaffold
@@ -38,7 +39,10 @@ import com.example.budgetapp.ui.components.formatMoney
 import com.example.budgetapp.ui.icons.TallyIcons
 import com.example.budgetapp.ui.theme.primaryButtonColors
 import com.example.budgetapp.util.CategoryManager
+import com.example.budgetapp.util.CategoryPresetJson
 import com.example.budgetapp.util.DemoModeManager
+import com.example.budgetapp.util.ExternalImportHelper
+import com.example.budgetapp.util.LedgerManager
 import com.example.budgetapp.util.TransactionDedupEngine
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import com.example.budgetapp.widget.WidgetUtils
@@ -346,6 +350,95 @@ fun BackupSyncScreen(
         }
     }
 
+    val exportCategoryJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isBusy = true
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = CategoryPresetJson.export(context)
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(text) }
+                        ?: error("无法写入文件")
+                }
+            }
+            isBusy = false
+            notify(if (res.isSuccess) "分类预设 JSON 已导出" else "导出失败：${res.exceptionOrNull()?.message}")
+        }
+    }
+
+    val importCategoryJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isBusy = true
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val raw = context.contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("无法读取文件")
+                    CategoryPresetJson.import(context, raw)
+                }
+            }
+            isBusy = false
+            res.onSuccess { r ->
+                notify("分类预设导入完成：支出 ${r.expenseCount} 项，收入 ${r.incomeCount} 项")
+            }.onFailure { err ->
+                notify("导入失败：${err.message}")
+            }
+        }
+    }
+
+    val importExternalJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isBusy = true
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val raw = context.contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("无法读取文件")
+                    val parsed = ExternalImportHelper.parseExternalData(raw)
+                    if (parsed.isEmpty()) error("未找到可导入的钱迹账单数据")
+                    val prevRestoring = BackupManager.restoring
+                    BackupManager.restoring = true
+                    try {
+                        val db = AppDatabase.getDatabase(context.applicationContext)
+                        var inserted = 0
+                        db.runInTransaction {
+                            val existing = db.transactionDao().allTransactionsSync?.toMutableList() ?: mutableListOf()
+                            val defaultLedgerId = LedgerManager.getDefaultLedgerIdSync(context)
+                            parsed.forEach { t ->
+                                if (!isDuplicateExternal(t, existing)) {
+                                    t.id = 0
+                                    if (t.ledgerId <= 0L) t.ledgerId = defaultLedgerId
+                                    val newId = db.transactionDao().insertAndReturnId(t)
+                                    if (newId > 0L) t.id = newId.toInt()
+                                    existing.add(t)
+                                    inserted++
+                                }
+                            }
+                        }
+                        WidgetUtils.updateAllWidgets(context.applicationContext)
+                        inserted
+                    } finally {
+                        BackupManager.restoring = prevRestoring
+                    }
+                }
+            }
+            isBusy = false
+            res.onSuccess { count ->
+                BackupManager.triggerAutoUploadIfEnabled(context)
+                notify("外部 JSON 导入完成：$count 笔账单")
+            }
+                .onFailure { err -> notify("导入失败：${err.message}") }
+        }
+    }
+
     TallySecondaryScaffold(
         title = "备份与同步",
         subtitle = if (isBusy) "正在处理..." else "",
@@ -541,6 +634,27 @@ fun BackupSyncScreen(
                     enabled = !isBusy,
                     onClick = { showImportPicker = true },
                 )
+                ArrowPreference(
+                    title = "导出分类预设 JSON",
+                    modifier = Modifier.preferenceFlashTarget("导出分类预设 JSON"),
+                    summary = "导出收支分类与二级分类，便于备份或分享",
+                    enabled = !isBusy,
+                    onClick = { exportCategoryJsonLauncher.launch("柏芸记账_分类预设_${todayTag()}.json") },
+                )
+                ArrowPreference(
+                    title = "导入分类预设 JSON",
+                    modifier = Modifier.preferenceFlashTarget("导入分类预设 JSON"),
+                    summary = "从分类预设 JSON 恢复收支分类与二级分类",
+                    enabled = !isBusy,
+                    onClick = { importCategoryJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                )
+                ArrowPreference(
+                    title = "导入外部 JSON（钱迹）",
+                    modifier = Modifier.preferenceFlashTarget("导入外部 JSON（钱迹）"),
+                    summary = "支持钱迹导出的 JSON 账单数组，自动过滤重复记录",
+                    enabled = !isBusy,
+                    onClick = { importExternalJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                )
             }
         }
 
@@ -732,3 +846,14 @@ fun BackupSyncScreen(
         }
     }
 }
+
+private fun isDuplicateExternal(newTx: Transaction, existing: List<Transaction>): Boolean =
+    existing.any { ext ->
+        ext.date == newTx.date &&
+            ext.type == newTx.type &&
+            kotlin.math.abs(ext.amount - newTx.amount) < 0.01 &&
+            (ext.category ?: "") == (newTx.category ?: "") &&
+            (ext.subCategory ?: "") == (newTx.subCategory ?: "") &&
+            (ext.note ?: "") == (newTx.note ?: "") &&
+            (ext.remark ?: "") == (newTx.remark ?: "")
+    }

@@ -4,9 +4,14 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -14,7 +19,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -25,6 +33,7 @@ import com.example.budgetapp.ui.appearance.AppFonts
 import com.example.budgetapp.ui.appearance.KEY_COLOR_VALUES
 import com.example.budgetapp.ui.appearance.TallyAppearance
 import com.example.budgetapp.ui.appearance.normalizeUiScale
+import com.example.budgetapp.util.ThemeConfig
 import com.kyant.backdrop.Backdrop as LiquidBackdrop
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.ButtonColors
@@ -47,6 +56,8 @@ internal val LocalBlurActive = staticCompositionLocalOf { false }
 internal val LocalGlassActive = staticCompositionLocalOf { false }
 internal val LocalIsDarkTheme = staticCompositionLocalOf { false }
 internal val LocalPageBackground = staticCompositionLocalOf { Color.Unspecified }
+internal val LocalBareContentColor = staticCompositionLocalOf<Color?> { null }
+internal val LocalCustomWallpaperActive = staticCompositionLocalOf { false }
 internal val LocalShellBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 internal val LocalPageBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 internal val LocalLiquidBackdrop = staticCompositionLocalOf<LiquidBackdrop?> { null }
@@ -238,14 +249,51 @@ fun TallyTheme(
     }
 
     MiuixTheme(controller = controller, textStyles = appStyles) {
-        val pageBackground = if (isDark && appearance.pureBlackDark) {
-            Color.Black
+        val customRevision = ThemeConfig.customBgRevision
+        val customBgUri = remember(context, customRevision, isDark) {
+            ThemeConfig.resolveMiuixCustomBgUri(context, isDark)
+        }
+        val customBgBitmap = remember(context, customBgUri) {
+            if (customBgUri.isNullOrBlank()) {
+                null
+            } else {
+                runCatching {
+                    val uri = Uri.parse(customBgUri)
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, bounds)
+                    }
+                    var sampleSize = 1
+                    if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                        while (bounds.outWidth / sampleSize > 2048 || bounds.outHeight / sampleSize > 2048) {
+                            sampleSize *= 2
+                        }
+                    }
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, opts)
+                    }
+                }.getOrNull()
+            }
+        }
+        val customBgActive = customBgBitmap != null
+        val bareTextColor: Color? = if (customBgActive) {
+            when (ThemeConfig.getMiuixCustomBgTextMode(context)) {
+                ThemeConfig.MIUIX_BG_TEXT_DARK -> Color(0xE6000000)
+                ThemeConfig.MIUIX_BG_TEXT_LIGHT -> Color(0xE6FFFFFF)
+                else -> if (isDark) Color(0xE6FFFFFF) else Color(0xE6000000)
+            }
         } else {
-            MiuixTheme.colorScheme.surface
+            null
+        }
+        val pageBackground = when {
+            customBgActive -> Color.Transparent
+            isDark && appearance.pureBlackDark -> Color.Black
+            else -> MiuixTheme.colorScheme.surface
         }
         CompositionLocalProvider(
             LocalDensity provides scaledDensity,
-            LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+            LocalContentColor provides (bareTextColor ?: MiuixTheme.colorScheme.onBackground),
             LocalStockPalette provides isStockPalette,
             LocalCmfPalette provides isCmfPalette,
             LocalTallyAppearance provides appearance,
@@ -253,7 +301,24 @@ fun TallyTheme(
             LocalGlassActive provides glassActive,
             LocalIsDarkTheme provides isDark,
             LocalPageBackground provides pageBackground,
-            content = content,
-        )
+            LocalBareContentColor provides bareTextColor,
+            LocalCustomWallpaperActive provides customBgActive,
+        ) {
+            if (customBgBitmap != null) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        bitmap = customBgBitmap.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        content()
+                    }
+                }
+            } else {
+                content()
+            }
+        }
     }
 }

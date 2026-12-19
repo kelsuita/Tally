@@ -43,6 +43,7 @@ import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalIsDarkTheme
 import com.example.budgetapp.ui.theme.LocalPageBackground
 import com.example.budgetapp.ui.theme.isWallpaperPaletteAvailable
+import com.example.budgetapp.util.ThemeConfig
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.basic.Card
@@ -77,6 +78,7 @@ fun AppearanceSettingsScreen(
     onOpenNavigation: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    onOpenWallpaper: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val activity = remember(context) { findComponentActivity(context) }
@@ -222,6 +224,16 @@ fun AppearanceSettingsScreen(
                         modifier = Modifier.preferenceFlashTarget("自定义字体"),
                         summary = "当前：${fontChoiceName(appearance.fontChoice)}",
                         onClick = onOpenFont,
+                    )
+                    ArrowPreference(
+                        title = "自定义背景壁纸与顶栏",
+                        modifier = Modifier.preferenceFlashTarget("自定义背景壁纸"),
+                        summary = if (ThemeConfig.isMiuixCustomBgEnabled(context) && ThemeConfig.isMiuixCustomBgActive(context)) {
+                            "已启用自定义壁纸"
+                        } else {
+                            "设置日/夜壁纸、裸露文字颜色与标题栏样式"
+                        },
+                        onClick = onOpenWallpaper,
                     )
                     AnimatedVisibility(
                         visible = blurActive,

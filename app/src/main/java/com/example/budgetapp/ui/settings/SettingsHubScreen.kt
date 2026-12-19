@@ -117,9 +117,20 @@ private fun readSettingsLiveStatus(context: Context): SettingsLiveStatus {
 private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
     TallyRoute.FontSettings -> TallyRoute.AppearanceSettings
     TallyRoute.NavigationSettings -> TallyRoute.AppearanceSettings
+    TallyRoute.WallpaperSettings -> TallyRoute.AppearanceSettings
+    TallyRoute.RecordInteractionSettings -> TallyRoute.AppearanceSettings
+    TallyRoute.DefaultPageSettings -> TallyRoute.RecordInteractionSettings
+    TallyRoute.HapticSettings -> TallyRoute.RecordInteractionSettings
+    TallyRoute.OvertimeSettings -> TallyRoute.RecordInteractionSettings
     TallyRoute.AssistantSettings -> TallyRoute.AutomationSettings
     TallyRoute.A11yRuleManager -> TallyRoute.AutomationSettings
     TallyRoute.AutoAssetRules -> TallyRoute.AutomationSettings
+    TallyRoute.AutoTrackLog -> TallyRoute.AutomationSettings
+    TallyRoute.VectorLearning -> TallyRoute.AutomationSettings
+    TallyRoute.AiCategoryRules -> TallyRoute.AiSettings
+    TallyRoute.AiGuide -> TallyRoute.AiSettings
+    TallyRoute.AssetCategorySettings -> TallyRoute.CategorySettings
+    TallyRoute.UserNotice, TallyRoute.PrivacyPolicy, TallyRoute.Donate, TallyRoute.Onboarding -> TallyRoute.About
     is TallyRoute.AaLedger -> TallyRoute.LedgerManager
     else -> route
 }
@@ -127,9 +138,23 @@ private fun settingsRootFor(route: TallyRoute): TallyRoute = when (route) {
 private fun settingsStackForTarget(target: TallyRoute): List<TallyRoute> = when (target) {
     TallyRoute.FontSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.FontSettings)
     TallyRoute.NavigationSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.NavigationSettings)
+    TallyRoute.WallpaperSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.WallpaperSettings)
+    TallyRoute.RecordInteractionSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings)
+    TallyRoute.DefaultPageSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings, TallyRoute.DefaultPageSettings)
+    TallyRoute.HapticSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings, TallyRoute.HapticSettings)
+    TallyRoute.OvertimeSettings -> listOf(TallyRoute.AppearanceSettings, TallyRoute.RecordInteractionSettings, TallyRoute.OvertimeSettings)
     TallyRoute.AssistantSettings -> listOf(TallyRoute.AutomationSettings, TallyRoute.AssistantSettings)
     TallyRoute.A11yRuleManager -> listOf(TallyRoute.AutomationSettings, TallyRoute.A11yRuleManager)
     TallyRoute.AutoAssetRules -> listOf(TallyRoute.AutomationSettings, TallyRoute.AutoAssetRules)
+    TallyRoute.AutoTrackLog -> listOf(TallyRoute.AutomationSettings, TallyRoute.AutoTrackLog)
+    TallyRoute.VectorLearning -> listOf(TallyRoute.AutomationSettings, TallyRoute.VectorLearning)
+    TallyRoute.AiCategoryRules -> listOf(TallyRoute.AiSettings, TallyRoute.AiCategoryRules)
+    TallyRoute.AiGuide -> listOf(TallyRoute.AiSettings, TallyRoute.AiGuide)
+    TallyRoute.AssetCategorySettings -> listOf(TallyRoute.CategorySettings, TallyRoute.AssetCategorySettings)
+    TallyRoute.UserNotice -> listOf(TallyRoute.About, TallyRoute.UserNotice)
+    TallyRoute.PrivacyPolicy -> listOf(TallyRoute.About, TallyRoute.PrivacyPolicy)
+    TallyRoute.Donate -> listOf(TallyRoute.About, TallyRoute.Donate)
+    TallyRoute.Onboarding -> listOf(TallyRoute.About, TallyRoute.Onboarding)
     is TallyRoute.AaLedger -> listOf(TallyRoute.LedgerManager, target)
     else -> listOf(target)
 }
@@ -164,6 +189,24 @@ private fun SettingsDirectoryContent(
             selected = selectedRoute == TallyRoute.CategorySettings,
             onClick = { onSelectRoute(TallyRoute.CategorySettings) },
         )
+        SettingsEntryRow(
+            title = "自定义背景壁纸",
+            icon = { SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Appearance) },
+            selected = selectedRoute == TallyRoute.WallpaperSettings,
+            onClick = { onSelectRoute(TallyRoute.WallpaperSettings) },
+        )
+        SettingsEntryRow(
+            title = "记账与交互",
+            icon = { SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Tune) },
+            selected = selectedRoute == TallyRoute.RecordInteractionSettings,
+            onClick = { onSelectRoute(TallyRoute.RecordInteractionSettings) },
+        )
+        SettingsEntryRow(
+            title = "资产分类设置",
+            icon = { SettingsEntryIcon(SettingsAccents.Green, TallyIcons.Tags) },
+            selected = selectedRoute == TallyRoute.AssetCategorySettings,
+            onClick = { onSelectRoute(TallyRoute.AssetCategorySettings) },
+        )
     }
 
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
@@ -179,6 +222,36 @@ private fun SettingsDirectoryContent(
             icon = { SettingsEntryIcon(SettingsAccents.Green, TallyIcons.TabStats) },
             selected = selectedRoute == TallyRoute.FinancialReport,
             onClick = { onSelectRoute(TallyRoute.FinancialReport) },
+        )
+        SettingsEntryRow(
+            title = "预算历史",
+            icon = { SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Months) },
+            selected = selectedRoute == TallyRoute.BudgetHistory,
+            onClick = { onSelectRoute(TallyRoute.BudgetHistory) },
+        )
+        SettingsEntryRow(
+            title = "周期记账规则",
+            icon = { SettingsEntryIcon(SettingsAccents.Blue, TallyIcons.Timer) },
+            selected = selectedRoute == TallyRoute.RecurringRules,
+            onClick = { onSelectRoute(TallyRoute.RecurringRules) },
+        )
+        SettingsEntryRow(
+            title = "自动续费管理",
+            icon = { SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Refresh) },
+            selected = selectedRoute == TallyRoute.AutoRenewal,
+            onClick = { onSelectRoute(TallyRoute.AutoRenewal) },
+        )
+        SettingsEntryRow(
+            title = "报销历史",
+            icon = { SettingsEntryIcon(SettingsAccents.Green, TallyIcons.Notes) },
+            selected = selectedRoute == TallyRoute.ReimburseHistory,
+            onClick = { onSelectRoute(TallyRoute.ReimburseHistory) },
+        )
+        SettingsEntryRow(
+            title = "加班薪资标准",
+            icon = { SettingsEntryIcon(SettingsAccents.Red, TallyIcons.Timer) },
+            selected = selectedRoute == TallyRoute.OvertimeSettings,
+            onClick = { onSelectRoute(TallyRoute.OvertimeSettings) },
         )
         SettingsEntryRow(
             title = "备份与 WebDAV 同步",
@@ -210,6 +283,30 @@ private fun SettingsDirectoryContent(
             selected = selectedRoute == TallyRoute.AutomationSettings,
             onClick = { onSelectRoute(TallyRoute.AutomationSettings) },
         )
+        SettingsEntryRow(
+            title = "AI 分类关键字规则",
+            icon = { SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Tags) },
+            selected = selectedRoute == TallyRoute.AiCategoryRules,
+            onClick = { onSelectRoute(TallyRoute.AiCategoryRules) },
+        )
+        SettingsEntryRow(
+            title = "AI 记账使用指南",
+            icon = { SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Info) },
+            selected = selectedRoute == TallyRoute.AiGuide,
+            onClick = { onSelectRoute(TallyRoute.AiGuide) },
+        )
+        SettingsEntryRow(
+            title = "运行日志与节点快照",
+            icon = { SettingsEntryIcon(SettingsAccents.Red, TallyIcons.Notes) },
+            selected = selectedRoute == TallyRoute.AutoTrackLog,
+            onClick = { onSelectRoute(TallyRoute.AutoTrackLog) },
+        )
+        SettingsEntryRow(
+            title = "本地向量模型",
+            icon = { SettingsEntryIcon(SettingsAccents.Blue, TallyIcons.Tune) },
+            selected = selectedRoute == TallyRoute.VectorLearning,
+            onClick = { onSelectRoute(TallyRoute.VectorLearning) },
+        )
     }
 
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
@@ -219,6 +316,30 @@ private fun SettingsDirectoryContent(
             endText = if (status.hasAppLock) "已开启" else "未开启",
             selected = selectedRoute == TallyRoute.SecuritySettings,
             onClick = { onSelectRoute(TallyRoute.SecuritySettings) },
+        )
+        SettingsEntryRow(
+            title = "默认启动页面",
+            icon = { SettingsEntryIcon(SettingsAccents.Blue, TallyIcons.Book) },
+            selected = selectedRoute == TallyRoute.DefaultPageSettings,
+            onClick = { onSelectRoute(TallyRoute.DefaultPageSettings) },
+        )
+        SettingsEntryRow(
+            title = "货币单位设置",
+            icon = { SettingsEntryIcon(SettingsAccents.Orange, TallyIcons.Transfer) },
+            selected = selectedRoute == TallyRoute.CurrencySettings,
+            onClick = { onSelectRoute(TallyRoute.CurrencySettings) },
+        )
+        SettingsEntryRow(
+            title = "振动反馈",
+            icon = { SettingsEntryIcon(SettingsAccents.Red, TallyIcons.Timer) },
+            selected = selectedRoute == TallyRoute.HapticSettings,
+            onClick = { onSelectRoute(TallyRoute.HapticSettings) },
+        )
+        SettingsEntryRow(
+            title = "照片备注与备份",
+            icon = { SettingsEntryIcon(SettingsAccents.Purple, TallyIcons.Show) },
+            selected = selectedRoute == TallyRoute.PhotoBackupSettings,
+            onClick = { onSelectRoute(TallyRoute.PhotoBackupSettings) },
         )
         SettingsEntryRow(
             title = "关于柏芸记账",
@@ -510,6 +631,7 @@ fun SettingsHubScreen(
                                     onUpdateAppearance = onUpdateAppearance,
                                     onOpenFont = { pushRight(TallyRoute.FontSettings) },
                                     onOpenNavigation = { pushRight(TallyRoute.NavigationSettings) },
+                                    onOpenWallpaper = { pushRight(TallyRoute.WallpaperSettings) },
                                     onBack = popRight,
                                     showBackButton = canPopRight,
                                 )
@@ -569,6 +691,8 @@ fun SettingsHubScreen(
                                 TallyRoute.AiSettings -> AiSettingsScreen(
                                     onBack = popRight,
                                     showBackButton = canPopRight,
+                                    onOpenAiGuide = { pushRight(TallyRoute.AiGuide) },
+                                    onOpenAiCategoryRules = { pushRight(TallyRoute.AiCategoryRules) },
                                 )
 
                                 TallyRoute.AutomationSettings -> AutomationSettingsScreen(
@@ -595,9 +719,119 @@ fun SettingsHubScreen(
                                 TallyRoute.SecuritySettings -> SecuritySettingsScreen(
                                     onBack = popRight,
                                     showBackButton = canPopRight,
+                                    onOpenCurrency = { pushRight(TallyRoute.CurrencySettings) },
                                 )
 
                                 TallyRoute.About -> AboutScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                    onNavigate = { pushRight(it) },
+                                )
+
+                                TallyRoute.WallpaperSettings -> WallpaperSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.RecordInteractionSettings -> RecordInteractionSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                    onOpenDefaultPage = { pushRight(TallyRoute.DefaultPageSettings) },
+                                    onOpenHaptic = { pushRight(TallyRoute.HapticSettings) },
+                                    onOpenOvertime = { pushRight(TallyRoute.OvertimeSettings) },
+                                )
+
+                                TallyRoute.DefaultPageSettings -> DefaultPageSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.HapticSettings -> HapticSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.RecurringRules -> RecurringRulesScreen(
+                                    viewModel = viewModel,
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AutoRenewal -> AutoRenewalScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.OvertimeSettings -> OvertimeSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.CurrencySettings -> CurrencySettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.BudgetHistory -> BudgetHistoryScreen(
+                                    viewModel = viewModel,
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.ReimburseHistory -> ReimburseHistoryScreen(
+                                    viewModel = viewModel,
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.PhotoBackupSettings -> PhotoBackupSettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AssetCategorySettings -> AssetCategorySettingsScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.VectorLearning -> VectorLearningScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AiCategoryRules -> AiCategoryRulesScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AutoTrackLog -> AutoTrackLogScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.AiGuide -> AiGuideScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                    onOpenAiSettings = { pushRight(TallyRoute.AiSettings) },
+                                )
+
+                                TallyRoute.UserNotice -> UserNoticeScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.PrivacyPolicy -> PrivacyPolicyScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.Donate -> DonateScreen(
+                                    onBack = popRight,
+                                    showBackButton = canPopRight,
+                                )
+
+                                TallyRoute.Onboarding -> OnboardingScreen(
+                                    onFinish = popRight,
                                     onBack = popRight,
                                     showBackButton = canPopRight,
                                 )
@@ -607,6 +841,7 @@ fun SettingsHubScreen(
                                     onUpdateAppearance = onUpdateAppearance,
                                     onOpenFont = { pushRight(TallyRoute.FontSettings) },
                                     onOpenNavigation = { pushRight(TallyRoute.NavigationSettings) },
+                                    onOpenWallpaper = { pushRight(TallyRoute.WallpaperSettings) },
                                     onBack = popRight,
                                     showBackButton = false,
                                 )

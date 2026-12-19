@@ -247,17 +247,10 @@ fun AutomationSettingsScreen(
                     },
                 )
                 ArrowPreference(
-                    title = "查看运行与抓取日志",
-                    summary = "排查无障碍、小爱劫持与向量推理问题",
-                    onClick = {
-                        scope.launch {
-                            logs = withContext(Dispatchers.IO) {
-                                runCatching { AutoTrackLogManager.getLogs(context, null).takeLast(60).reversed() }
-                                    .getOrDefault(emptyList())
-                            }
-                            showLogsSheet = true
-                        }
-                    },
+                    title = "运行日志与节点快照",
+                    modifier = Modifier.preferenceFlashTarget("运行日志与节点快照"),
+                    summary = "日志筛选、错误统计、清空与无障碍节点快照",
+                    onClick = { onNavigate(TallyRoute.AutoTrackLog) },
                 )
             }
         }
@@ -394,6 +387,12 @@ fun AutomationSettingsScreen(
                         vecLearnBg = it
                         VectorConfig.setLearnBackgroundSave(context, it)
                     },
+                )
+                ArrowPreference(
+                    title = "向量模型学习与维护",
+                    modifier = Modifier.preferenceFlashTarget("本地向量模型"),
+                    summary = "批量学习本机账单/CSV、查看向量库状态、重建锚点与清空向量库",
+                    onClick = { onNavigate(TallyRoute.VectorLearning) },
                 )
             }
         }

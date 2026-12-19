@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.budgetapp.aa.AaQuickRecordHelper
 import com.example.budgetapp.aa.AaSplitCalculator
 import com.example.budgetapp.aa.AaSyncConfig
 import com.example.budgetapp.database.LedgerEntity
@@ -491,6 +492,9 @@ fun AaLedgerScreen(
     var payerIndex by remember { mutableIntStateOf(0) }
     val expenseCats = remember { CategoryManager.getExpenseCategories(context) }
     var selectedCategory by remember { mutableStateOf(expenseCats.firstOrNull().orEmpty().ifBlank { "餐饮" }) }
+    var takeoverEnabled by remember(ledgerId) {
+        mutableStateOf(AaQuickRecordHelper.isTakeoverEnabledFor(context, ledgerId))
+    }
 
     TallySecondaryScaffold(
         title = ledger?.name ?: "AA 账本",
@@ -763,6 +767,34 @@ fun AaLedgerScreen(
                         )
                     }
                 }
+            }
+        }
+
+        if (ledger?.isArchived != true) {
+            SmallTitle(text = "自动记账接管")
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                SwitchPreference(
+                    title = "接管自动/静默记账",
+                    summary = if (takeoverEnabled) {
+                        "已开启：小爱/自动记账捕获支出时将弹出确认窗并预选本 AA 账本（自己买单·全员均摊）"
+                    } else {
+                        "开启后，自动记账捕获的支出将优先弹出确认窗记入本 AA 账本"
+                    },
+                    checked = takeoverEnabled,
+                    onCheckedChange = { checked ->
+                        takeoverEnabled = checked
+                        AaQuickRecordHelper.setTakeoverLedgerId(context, if (checked) ledgerId else 0L)
+                        notify(
+                            if (checked) "已开启本 AA 账本接管自动记账"
+                            else "已关闭 AA 接管，自动记账恢复默认账本"
+                        )
+                    },
+                )
             }
         }
 

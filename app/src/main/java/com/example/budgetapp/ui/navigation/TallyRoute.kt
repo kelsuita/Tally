@@ -62,4 +62,64 @@ sealed interface TallyRoute : NavKey {
 
     @Serializable
     data object About : TallyRoute
+
+    @Serializable
+    data object WallpaperSettings : TallyRoute
+
+    @Serializable
+    data object DefaultPageSettings : TallyRoute
+
+    @Serializable
+    data object RecordInteractionSettings : TallyRoute
+
+    @Serializable
+    data object HapticSettings : TallyRoute
+
+    @Serializable
+    data object RecurringRules : TallyRoute
+
+    @Serializable
+    data object AutoRenewal : TallyRoute
+
+    @Serializable
+    data object OvertimeSettings : TallyRoute
+
+    @Serializable
+    data object CurrencySettings : TallyRoute
+
+    @Serializable
+    data object BudgetHistory : TallyRoute
+
+    @Serializable
+    data object ReimburseHistory : TallyRoute
+
+    @Serializable
+    data object PhotoBackupSettings : TallyRoute
+
+    @Serializable
+    data object AssetCategorySettings : TallyRoute
+
+    @Serializable
+    data object VectorLearning : TallyRoute
+
+    @Serializable
+    data object AiCategoryRules : TallyRoute
+
+    @Serializable
+    data object AutoTrackLog : TallyRoute
+
+    @Serializable
+    data object AiGuide : TallyRoute
+
+    @Serializable
+    data object UserNotice : TallyRoute
+
+    @Serializable
+    data object PrivacyPolicy : TallyRoute
+
+    @Serializable
+    data object Donate : TallyRoute
+
+    @Serializable
+    data object Onboarding : TallyRoute
 }

@@ -71,6 +71,8 @@ fun BudgetSettingSheet(
 
     var enabled by remember { mutableStateOf(false) }
     var detailed by remember { mutableStateOf(false) }
+    var showDateBg by remember { mutableStateOf(true) }
+    var showRecordCard by remember { mutableStateOf(true) }
     var submitting by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     val categories = remember(show) { CategoryManager.getExpenseCategories(context) }
@@ -85,6 +87,8 @@ fun BudgetSettingSheet(
         submitting = false
         enabled = prefs.getBoolean("is_budget_enabled", false)
         detailed = prefs.getBoolean("is_detailed_budget_enabled", false)
+        showDateBg = prefs.getBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, true)
+        showRecordCard = prefs.getBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_CARD, true)
         val currentMonthBudget = prefs.getFloat(
             "budget_${month.year}_${month.monthValue}",
             prefs.getFloat("monthly_budget", 0f),
@@ -135,6 +139,25 @@ fun BudgetSettingSheet(
                     checked = detailed,
                     enabled = enabled,
                     onCheckedChange = { detailed = it },
+                )
+                HorizontalDivider()
+                SwitchPreference(
+                    title = "记账页显示预算卡片",
+                    summary = "在记账页顶部显示本月预算进度",
+                    checked = showRecordCard,
+                    onCheckedChange = {
+                        showRecordCard = it
+                        prefs.edit().putBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_CARD, it).apply()
+                    },
+                )
+                SwitchPreference(
+                    title = "日历预算底色",
+                    summary = "在记账页日历中按每日预算比例着色",
+                    checked = showDateBg,
+                    onCheckedChange = {
+                        showDateBg = it
+                        prefs.edit().putBoolean(com.example.budgetapp.util.MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, it).apply()
+                    },
                 )
             }
 

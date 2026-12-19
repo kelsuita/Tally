@@ -86,6 +86,8 @@ fun BudgetPage(
     onEditGoal: (Goal) -> Unit,
     onQuickReimburse: (Transaction) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenBudgetHistory: () -> Unit = {},
+    onOpenReimburseHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
@@ -150,6 +152,11 @@ fun BudgetPage(
                 backdrop = effectiveBackdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    TopBarActionButton(
+                        icon = TallyIcons.Months,
+                        contentDescription = "预算历史",
+                        onClick = onOpenBudgetHistory,
+                    )
                     TopBarActionButton(
                         icon = TallyIcons.Tune,
                         contentDescription = "调整预算",
@@ -259,6 +266,29 @@ fun BudgetPage(
                             )
                         }
                     }
+                }
+            }
+
+            item(key = "finance_history_links") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TallyTagChip(
+                        text = "预算历史",
+                        selected = false,
+                        leadingIcon = TallyIcons.Months,
+                        onClick = onOpenBudgetHistory,
+                    )
+                    TallyTagChip(
+                        text = "报销历史",
+                        selected = false,
+                        leadingIcon = TallyIcons.Notes,
+                        onClick = onOpenReimburseHistory,
+                    )
                 }
             }
 

@@ -207,6 +207,40 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         summary = "调整字体与组件比例",
         section = "交互与显示",
     )
+    entry(
+        SettingsSearchGroup.Appearance,
+        "自定义背景壁纸",
+        TallyRoute.WallpaperSettings,
+        summary = "日/夜壁纸、裸露文字颜色与标题栏背景样式",
+        section = "主题与色彩",
+    )
+    entry(
+        SettingsSearchGroup.Appearance,
+        "记账与交互",
+        TallyRoute.RecordInteractionSettings,
+        summary = "记账页默认显示、快捷按钮行为、极简模式与振动",
+        section = "交互与显示",
+    )
+    entry(
+        SettingsSearchGroup.Appearance,
+        "默认启动页面",
+        TallyRoute.DefaultPageSettings,
+        summary = "启动默认停留页面与明细页快捷记账按钮",
+        section = "交互与显示",
+    )
+    entry(
+        SettingsSearchGroup.Appearance,
+        "振动反馈",
+        TallyRoute.HapticSettings,
+        summary = "振动总开关与控件细分",
+        section = "交互与显示",
+    )
+    entry(
+        SettingsSearchGroup.Appearance,
+        "振动控件细分",
+        TallyRoute.HapticSettings,
+        section = "交互与显示",
+    )
 
     // 字体子页
     entry(
@@ -269,6 +303,12 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         TallyRoute.CategorySettings,
         summary = "收支分类增删排序与二级分类管理",
     )
+    entry(
+        SettingsSearchGroup.Category,
+        "资产分类设置",
+        TallyRoute.AssetCategorySettings,
+        summary = "启用资产分类并管理账户分类列表",
+    )
 
     // 多账本与 AA
     entry(
@@ -289,6 +329,12 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         TallyRoute.LedgerManager,
         summary = "服务器地址与创建口令",
     )
+    entry(
+        SettingsSearchGroup.Ledger,
+        "接管自动/静默记账",
+        TallyRoute.LedgerManager,
+        summary = "在 AA 账本详情页开启自动记账接管",
+    )
 
     // 财务报告
     entry(
@@ -297,12 +343,22 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
         TallyRoute.FinancialReport,
         summary = "收支画像、消费习惯亮点与 AI 点评",
     )
+    entry(SettingsSearchGroup.Report, "预算历史", TallyRoute.BudgetHistory, summary = "月度预算结余与目标达成时间线")
+    entry(SettingsSearchGroup.Report, "报销历史", TallyRoute.ReimburseHistory, summary = "历史报销与退款核销记录")
+    entry(SettingsSearchGroup.Report, "周期记账规则", TallyRoute.RecurringRules, summary = "按天/周/月/年自动生成周期账单")
+    entry(SettingsSearchGroup.Report, "自动续费管理", TallyRoute.AutoRenewal, summary = "会员与订阅续费项目管理")
+    entry(SettingsSearchGroup.Report, "加班薪资标准", TallyRoute.OvertimeSettings, summary = "月薪底薪与工作日/节假日时薪")
+    entry(SettingsSearchGroup.Report, "货币单位设置", TallyRoute.CurrencySettings, summary = "默认货币、多币种与单币种模式")
 
     // 备份与同步
     entry(SettingsSearchGroup.Backup, "导出本地备份（ZIP）", TallyRoute.BackupSync, section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "从 ZIP 备份恢复", TallyRoute.BackupSync, section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "导出 Excel / CSV 账单", TallyRoute.BackupSync, section = "本地备份与导出")
     entry(SettingsSearchGroup.Backup, "导入第三方账单", TallyRoute.BackupSync, summary = "微信/支付宝/一木/蜜蜂/小米等", section = "本地备份与导出")
+    entry(SettingsSearchGroup.Backup, "导出分类预设 JSON", TallyRoute.BackupSync, summary = "备份或分享收支分类与二级分类", section = "本地备份与导出")
+    entry(SettingsSearchGroup.Backup, "导入分类预设 JSON", TallyRoute.BackupSync, summary = "从 JSON 恢复分类预设", section = "本地备份与导出")
+    entry(SettingsSearchGroup.Backup, "导入外部 JSON（钱迹）", TallyRoute.BackupSync, summary = "从钱迹 JSON 导入账单", section = "本地备份与导出")
+    entry(SettingsSearchGroup.Backup, "照片备注与备份", TallyRoute.PhotoBackupSettings, summary = "选择照片备份目录与截图自动保存", section = "数据维护")
     entry(SettingsSearchGroup.Backup, "WebDAV 自动同步", TallyRoute.BackupSync, section = "WebDAV 云端同步")
     entry(SettingsSearchGroup.Backup, "重复账单检测与清理", TallyRoute.BackupSync, section = "数据维护")
     entry(SettingsSearchGroup.Backup, "演示数据模式", TallyRoute.BackupSync, section = "数据维护")
@@ -315,6 +371,10 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
     entry(SettingsSearchGroup.AiSettings, "静默记账模式", TallyRoute.AiSettings, section = "基础开关")
     entry(SettingsSearchGroup.AiSettings, "API 接口与模型配置", TallyRoute.AiSettings, summary = "OpenAI 兼容 Base URL、API Key 与模型", section = "接口与模型")
     entry(SettingsSearchGroup.AiSettings, "自定义提示词", TallyRoute.AiSettings, section = "自定义提示词")
+    entry(SettingsSearchGroup.AiSettings, "截图自动保存为照片备注", TallyRoute.AiSettings, section = "基础开关")
+    entry(SettingsSearchGroup.AiSettings, "独立接口覆写", TallyRoute.AiSettings, summary = "文本 / 视觉 / 音频模型独立 Base URL 与 Key", section = "接口与模型")
+    entry(SettingsSearchGroup.AiSettings, "AI 分类关键字规则", TallyRoute.AiCategoryRules, summary = "按备注关键字强制匹配分类", section = "AI 规则与帮助")
+    entry(SettingsSearchGroup.AiSettings, "AI 记账使用指南", TallyRoute.AiGuide, summary = "配置步骤与常见问题", section = "AI 规则与帮助")
 
     // 自动化
     entry(SettingsSearchGroup.Automation, "启用自动记账监听", TallyRoute.AutomationSettings, section = "无障碍自动记账")
@@ -328,6 +388,8 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
     entry(SettingsSearchGroup.Automation, "抓取日志记录", TallyRoute.AutomationSettings, section = "无障碍自动记账")
     entry(SettingsSearchGroup.Automation, "启用小爱记账劫持", TallyRoute.AutomationSettings, section = "澎湃 OS 4 小爱 AI 记账劫持")
     entry(SettingsSearchGroup.Automation, "启用 BGE 本地向量分类", TallyRoute.AutomationSettings, section = "本地文本向量智能分类（BGE）")
+    entry(SettingsSearchGroup.Automation, "运行日志与节点快照", TallyRoute.AutoTrackLog, summary = "运行日志筛选、导出与无障碍节点快照", section = "无障碍自动记账")
+    entry(SettingsSearchGroup.Automation, "本地向量模型", TallyRoute.VectorLearning, summary = "学习本机账单或 CSV、重建锚点与清空向量库", section = "本地文本向量智能分类（BGE）")
 
     // 安全与通用
     entry(
@@ -348,10 +410,15 @@ fun settingsSearchIndex(scope: SettingsSearchScope): List<SettingsSearchEntry> =
     }
     entry(SettingsSearchGroup.Security, "账单备注单行显示", TallyRoute.SecuritySettings, section = "显示偏好")
     entry(SettingsSearchGroup.Security, "隐藏加班相关元素", TallyRoute.SecuritySettings, section = "显示偏好")
+    entry(SettingsSearchGroup.Security, "启用生物识别解锁", TallyRoute.SecuritySettings, section = "应用锁")
     entry(SettingsSearchGroup.Security, "支持的币种", TallyRoute.SecuritySettings)
 
     // 关于
     entry(SettingsSearchGroup.About, "关于柏芸记账", TallyRoute.About, summary = "版本信息、包名、仓库与开源致谢")
+    entry(SettingsSearchGroup.About, "用户须知", TallyRoute.UserNotice)
+    entry(SettingsSearchGroup.About, "隐私政策", TallyRoute.PrivacyPolicy)
+    entry(SettingsSearchGroup.About, "新手引导", TallyRoute.Onboarding)
+    entry(SettingsSearchGroup.About, "赞赏支持", TallyRoute.Donate)
 }
 
 fun searchSettings(

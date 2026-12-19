@@ -1,5 +1,6 @@
 package com.example.budgetapp.ui.shell
 
+import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -85,19 +86,40 @@ import com.example.budgetapp.ui.pages.StatsPage
 import com.example.budgetapp.ui.settings.AaLedgerScreen
 import com.example.budgetapp.ui.settings.A11yRuleManagerScreen
 import com.example.budgetapp.ui.settings.AboutScreen
+import com.example.budgetapp.ui.settings.AiCategoryRulesScreen
+import com.example.budgetapp.ui.settings.AiGuideScreen
 import com.example.budgetapp.ui.settings.AiSettingsScreen
 import com.example.budgetapp.ui.settings.AppearanceSettingsScreen
+import com.example.budgetapp.ui.settings.AssetCategorySettingsScreen
 import com.example.budgetapp.ui.settings.AssistantSettingsScreen
 import com.example.budgetapp.ui.settings.AutoAssetRulesScreen
+import com.example.budgetapp.ui.settings.AutoRenewalScreen
+import com.example.budgetapp.ui.settings.AutoTrackLogScreen
 import com.example.budgetapp.ui.settings.AutomationSettingsScreen
 import com.example.budgetapp.ui.settings.BackupSyncScreen
+import com.example.budgetapp.ui.settings.BudgetHistoryScreen
 import com.example.budgetapp.ui.settings.CategorySettingsScreen
+import com.example.budgetapp.ui.settings.CurrencySettingsScreen
+import com.example.budgetapp.ui.settings.DefaultPageSettingsScreen
+import com.example.budgetapp.ui.settings.DonateScreen
 import com.example.budgetapp.ui.settings.FontSettingsScreen
+import com.example.budgetapp.ui.settings.HapticSettingsScreen
 import com.example.budgetapp.ui.settings.LedgerManagerScreen
 import com.example.budgetapp.ui.settings.NavigationSettingsScreen
+import com.example.budgetapp.ui.settings.OnboardingScreen
+import com.example.budgetapp.ui.settings.OvertimeSettingsScreen
+import com.example.budgetapp.ui.settings.PhotoBackupSettingsScreen
+import com.example.budgetapp.ui.settings.PrivacyPolicyScreen
+import com.example.budgetapp.ui.settings.RecordInteractionSettingsScreen
+import com.example.budgetapp.ui.settings.RecurringRulesScreen
+import com.example.budgetapp.ui.settings.ReimburseHistoryScreen
 import com.example.budgetapp.ui.settings.SecuritySettingsScreen
 import com.example.budgetapp.ui.settings.SettingsHubScreen
+import com.example.budgetapp.ui.settings.UserNoticeScreen
+import com.example.budgetapp.ui.settings.VectorLearningScreen
+import com.example.budgetapp.ui.settings.WallpaperSettingsScreen
 import com.example.budgetapp.ui.theme.LocalBlurActive
+import com.example.budgetapp.ui.theme.LocalCustomWallpaperActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalIsDarkTheme
 import com.example.budgetapp.ui.theme.LocalLiquidBackdrop
@@ -105,11 +127,14 @@ import com.example.budgetapp.ui.theme.LocalPageBackdrop
 import com.example.budgetapp.ui.theme.LocalPageBackground
 import com.example.budgetapp.ui.theme.LocalShellBackdrop
 import com.example.budgetapp.ui.theme.primaryButtonColors
+import com.example.budgetapp.util.LedgerManager
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -277,6 +302,7 @@ fun TallyApp(
                     onUpdateAppearance = onUpdateAppearance,
                     onOpenFont = { pushRoute(TallyRoute.FontSettings) },
                     onOpenNavigation = { pushRoute(TallyRoute.NavigationSettings) },
+                    onOpenWallpaper = { pushRoute(TallyRoute.WallpaperSettings) },
                     onBack = popRoute,
                 )
             }
@@ -341,16 +367,91 @@ fun TallyApp(
                 )
             }
             entry<TallyRoute.AiSettings>(swipeDismiss = swipeDismiss) {
-                AiSettingsScreen(onBack = popRoute)
+                AiSettingsScreen(
+                    onBack = popRoute,
+                    onOpenAiGuide = { pushRoute(TallyRoute.AiGuide) },
+                    onOpenAiCategoryRules = { pushRoute(TallyRoute.AiCategoryRules) },
+                )
             }
             entry<TallyRoute.FinancialReport>(swipeDismiss = swipeDismiss) {
                 FinancialReportScreen(onBack = popRoute)
             }
             entry<TallyRoute.SecuritySettings>(swipeDismiss = swipeDismiss) {
-                SecuritySettingsScreen(onBack = popRoute)
+                SecuritySettingsScreen(
+                    onBack = popRoute,
+                    onOpenCurrency = { pushRoute(TallyRoute.CurrencySettings) },
+                )
             }
             entry<TallyRoute.About>(swipeDismiss = swipeDismiss) {
-                AboutScreen(onBack = popRoute)
+                AboutScreen(onBack = popRoute, onNavigate = pushRoute)
+            }
+            entry<TallyRoute.WallpaperSettings>(swipeDismiss = swipeDismiss) {
+                WallpaperSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.DefaultPageSettings>(swipeDismiss = swipeDismiss) {
+                DefaultPageSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.RecordInteractionSettings>(swipeDismiss = swipeDismiss) {
+                RecordInteractionSettingsScreen(
+                    onBack = popRoute,
+                    onOpenDefaultPage = { pushRoute(TallyRoute.DefaultPageSettings) },
+                    onOpenHaptic = { pushRoute(TallyRoute.HapticSettings) },
+                    onOpenOvertime = { pushRoute(TallyRoute.OvertimeSettings) },
+                )
+            }
+            entry<TallyRoute.HapticSettings>(swipeDismiss = swipeDismiss) {
+                HapticSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.RecurringRules>(swipeDismiss = swipeDismiss) {
+                RecurringRulesScreen(viewModel = viewModel, onBack = popRoute)
+            }
+            entry<TallyRoute.AutoRenewal>(swipeDismiss = swipeDismiss) {
+                AutoRenewalScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.OvertimeSettings>(swipeDismiss = swipeDismiss) {
+                OvertimeSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.CurrencySettings>(swipeDismiss = swipeDismiss) {
+                CurrencySettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.BudgetHistory>(swipeDismiss = swipeDismiss) {
+                BudgetHistoryScreen(viewModel = viewModel, onBack = popRoute)
+            }
+            entry<TallyRoute.ReimburseHistory>(swipeDismiss = swipeDismiss) {
+                ReimburseHistoryScreen(viewModel = viewModel, onBack = popRoute)
+            }
+            entry<TallyRoute.PhotoBackupSettings>(swipeDismiss = swipeDismiss) {
+                PhotoBackupSettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.AssetCategorySettings>(swipeDismiss = swipeDismiss) {
+                AssetCategorySettingsScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.VectorLearning>(swipeDismiss = swipeDismiss) {
+                VectorLearningScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.AiCategoryRules>(swipeDismiss = swipeDismiss) {
+                AiCategoryRulesScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.AutoTrackLog>(swipeDismiss = swipeDismiss) {
+                AutoTrackLogScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.AiGuide>(swipeDismiss = swipeDismiss) {
+                AiGuideScreen(
+                    onBack = popRoute,
+                    onOpenAiSettings = { pushRoute(TallyRoute.AiSettings) },
+                )
+            }
+            entry<TallyRoute.UserNotice>(swipeDismiss = swipeDismiss) {
+                UserNoticeScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.PrivacyPolicy>(swipeDismiss = swipeDismiss) {
+                PrivacyPolicyScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.Donate>(swipeDismiss = swipeDismiss) {
+                DonateScreen(onBack = popRoute)
+            }
+            entry<TallyRoute.Onboarding>(swipeDismiss = swipeDismiss) {
+                OnboardingScreen(onFinish = popRoute, onBack = popRoute, showBackButton = true)
             }
         }
 
@@ -375,11 +476,18 @@ private fun TallyShell(
     onNavigate: (TallyRoute) -> Unit,
 ) {
     val pageBackground = LocalPageBackground.current
+    val wallpaperActive = LocalCustomWallpaperActive.current
+    val barBackground = if (wallpaperActive) {
+        if (LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.78f)
+    } else {
+        pageBackground
+    }
     val blurActive = LocalBlurActive.current
     val glassActive = LocalGlassActive.current
     val isDark = LocalIsDarkTheme.current
     val wideWindow = isMiuixWideWindow()
     val density = LocalDensity.current
+    val appContext = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -414,7 +522,13 @@ private fun TallyShell(
         }
     }
 
-    val pagerState = rememberPagerState(pageCount = { navItems.size })
+    val initialPage = remember(navItems) {
+        val pref = appContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getInt("default_page", 0)
+        val tabId = listOf(TAB_RECORD, TAB_DETAILS, TAB_BUDGET, TAB_ASSETS, TAB_STATS)
+            .getOrElse(pref) { TAB_RECORD }
+        navItems.indexOfFirst { it.id == tabId }.coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { navItems.size })
     val selection = rememberSelectionCoordinator(pagerState, navItems.size)
     var barInteracting by remember { mutableStateOf(false) }
     var budgetRevision by remember { mutableIntStateOf(0) }
@@ -448,7 +562,7 @@ private fun TallyShell(
 
     val backdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val liquidBackdrop = rememberLiquidLayerBackdrop {
-        drawRect(pageBackground)
+        drawRect(if (wallpaperActive) barBackground else pageBackground)
         drawContent()
     }
     val effectiveBackdrop = if (blurActive) backdrop else null
@@ -494,7 +608,7 @@ private fun TallyShell(
                         floating = appearance.floatingNavBar,
                         style = appearance.floatingNavBarStyle,
                         selectedColor = MiuixTheme.colorScheme.primary,
-                        background = pageBackground,
+                        background = barBackground,
                         backdrop = effectiveBackdrop,
                         liquidBackdrop = effectiveLiquidBackdrop,
                         isDark = isDark,
@@ -576,12 +690,46 @@ private fun TallyShell(
                                 },
                                 onOpenAiChat = { onNavigate(TallyRoute.AiChat()) },
                                 onOpenSettings = onOpenSettings,
+                                onOpenDetails = {
+                                    val detailsIdx = navItems.indexOfFirst { it.id == TAB_DETAILS }
+                                    if (detailsIdx >= 0) selection.select(detailsIdx)
+                                },
+                                onRecordOvertime = { rate, hours, date ->
+                                    val amount = rate * hours
+                                    val millis = date.atTime(LocalTime.now())
+                                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                                    val rateText = String.format(java.util.Locale.US, "%.2f", rate).trimEnd('0').trimEnd('.')
+                                    val hoursText = String.format(java.util.Locale.US, "%.2f", hours).trimEnd('0').trimEnd('.')
+                                    val tx = Transaction(
+                                        millis,
+                                        1,
+                                        "加班",
+                                        amount,
+                                        "时长: ${hoursText}小时, 时薪: $rateText",
+                                        "加班",
+                                    )
+                                    val activeLedger = ledgers.firstOrNull { it.id == activeLedgerId }
+                                    tx.ledgerId = if (multiLedgerEnabled && activeLedger != null &&
+                                        !activeLedger.isArchived && activeLedger.isNormalMode()
+                                    ) {
+                                        activeLedger.id
+                                    } else {
+                                        LedgerManager.getDefaultLedgerIdSync(appContext)
+                                    }
+                                    viewModel.addTransactionWithAssetSync(tx)
+                                    showMessage("已记录加班工资")
+                                },
                             )
 
                             TAB_DETAILS -> DetailsPage(
                                 transactions = transactions,
                                 assets = assets,
                                 bottomClearance = bottomBarClearance,
+                                onAddRecord = { date ->
+                                    val m = ActiveModal.RecordEditor(editingTx = null, initialDate = date)
+                                    lastRecordModal = m
+                                    activeModal = m
+                                },
                                 onEditRecord = { tx ->
                                     val m = ActiveModal.RecordEditor(editingTx = tx)
                                     lastRecordModal = m
@@ -601,6 +749,8 @@ private fun TallyShell(
                                     lastBudgetModal = m
                                     activeModal = m
                                 },
+                                onOpenBudgetHistory = { onNavigate(TallyRoute.BudgetHistory) },
+                                onOpenReimburseHistory = { onNavigate(TallyRoute.ReimburseHistory) },
                                 onAddGoal = {
                                     val m = ActiveModal.GoalEditor(null)
                                     lastGoalModal = m

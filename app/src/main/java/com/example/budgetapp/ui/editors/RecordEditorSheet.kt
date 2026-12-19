@@ -1,6 +1,15 @@
 package com.example.budgetapp.ui.editors
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -29,10 +39,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
+import com.example.budgetapp.aa.AaQuickRecordHelper
 import com.example.budgetapp.database.AssetAccount
+import com.example.budgetapp.database.BigItem
 import com.example.budgetapp.database.LedgerEntity
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.ui.components.TallyBottomSheet
@@ -60,7 +77,9 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -98,6 +117,8 @@ fun RecordEditorSheet(
 
     val amountState = rememberTextFieldState()
     val remarkState = rememberTextFieldState()
+    val targetObjectState = rememberTextFieldState()
+    val bigItemNameState = rememberTextFieldState()
 
     var txType by remember { mutableIntStateOf(0) }
     var currencySymbol by remember { mutableStateOf("¥") }
@@ -109,6 +130,9 @@ fun RecordEditorSheet(
     var excludeFromBudget by remember { mutableStateOf(false) }
     var markPendingReimburse by remember { mutableStateOf(false) }
     var amortizeMonths by remember { mutableIntStateOf(0) }
+    var syncToBigItem by remember { mutableStateOf(false) }
+    var photoPath by remember { mutableStateOf("") }
+    var pendingCameraFile by remember { mutableStateOf<java.io.File?>(null) }
     var showMoreOptions by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
@@ -118,6 +142,25 @@ fun RecordEditorSheet(
     var errorText by remember { mutableStateOf<String?>(null) }
     val selectedTags = remember { mutableStateListOf<String>() }
     val scrollState = rememberScrollState()
+
+    fun handlePickedPhoto(uri: Uri) {
+        val savedPath = runCatching { copyUriToAppPhoto(context, uri) }.getOrNull().orEmpty()
+        if (savedPath.isNotBlank()) {
+            photoPath = savedPath
+            runCatching { backupPhotoIfEnabled(context, uri) }
+            onMessage("已添加照片备注")
+        } else {
+            onMessage("照片保存失败")
+        }
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) handlePickedPhoto(uri)
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val file = pendingCameraFile
+        if (ok && file != null && file.exists()) handlePickedPhoto(Uri.fromFile(file))
+        pendingCameraFile = null
+    }
 
     val expenseCategories = remember(show) { CategoryManager.getExpenseCategories(context) }
     val incomeCategories = remember(show) { CategoryManager.getIncomeCategories(context) }
@@ -156,6 +199,10 @@ fun RecordEditorSheet(
             excludeFromBudget = editingTx.excludeFromBudget
             markPendingReimburse = editingTx.reimburseStatus == Transaction.REIMBURSE_PENDING
             amortizeMonths = editingTx.amortizeMonths
+            targetObjectState.edit { replace(0, length, editingTx.targetObject.orEmpty()) }
+            photoPath = editingTx.photoPath.orEmpty()
+            syncToBigItem = false
+            bigItemNameState.edit { replace(0, length, "") }
             showMoreOptions = editingTx.excludeFromBudget ||
                 editingTx.reimburseStatus != Transaction.REIMBURSE_NONE ||
                 editingTx.amortizeMonths > 0
@@ -184,13 +231,18 @@ fun RecordEditorSheet(
             excludeFromBudget = false
             markPendingReimburse = false
             amortizeMonths = 0
+            syncToBigItem = false
+            photoPath = ""
+            targetObjectState.edit { replace(0, length, "") }
+            bigItemNameState.edit { replace(0, length, "") }
             selectedTags.clear()
         }
     }
 
     LaunchedEffect(show, editingTx, ledgers, multiLedgerEnabled) {
         if (!show || editingTx != null || ledgers.isEmpty()) return@LaunchedEffect
-        val valid = ledgers.any { it.id == selectedLedgerId && !it.isArchived && it.isNormalMode() }
+        val current = ledgers.firstOrNull { it.id == selectedLedgerId }
+        val valid = current != null && !current.isArchived && (current.isNormalMode() || (multiLedgerEnabled && current.isAaMode()))
         if (!valid || !multiLedgerEnabled) {
             selectedLedgerId = ledgers.firstOrNull { it.isDefault && !it.isArchived && it.isNormalMode() }?.id
                 ?: ledgers.firstOrNull { !it.isArchived && it.isNormalMode() }?.id
@@ -198,9 +250,26 @@ fun RecordEditorSheet(
         }
     }
 
+    val selectedLedgerEntity = remember(ledgers, selectedLedgerId) {
+        ledgers.firstOrNull { it.id == selectedLedgerId }
+    }
+    val isAaLedgerSelected = editingTx == null && multiLedgerEnabled && selectedLedgerEntity?.isAaMode == true
+    LaunchedEffect(isAaLedgerSelected) {
+        if (isAaLedgerSelected && txType != 0) {
+            txType = 0
+            selectedCategory = expenseCategories.firstOrNull().orEmpty()
+            selectedSubCategory = ""
+        }
+    }
+    val selectableLedgers = remember(ledgers, editingTx) {
+        ledgers.filter { !it.isArchived && (it.isNormalMode() || (editingTx == null && it.isAaMode())) }
+    }
+
     val baseCategories = when (txType) {
         1 -> incomeCategories
         0 -> expenseCategories
+        3 -> listOf("借入")
+        4 -> listOf("借出")
         else -> listOf(selectedCategory.ifBlank { if (txType == 2) "资产互转" else "其他" })
     }
     val categories = remember(baseCategories, selectedCategory) {
@@ -238,19 +307,30 @@ fun RecordEditorSheet(
                 .padding(horizontal = 4.dp),
         ) {
             if (editingTx == null || editingTx.type in 0..1) {
+                val tabIndex = when (txType) { 1 -> 1; 3 -> 2; 4 -> 3; else -> 0 }
                 TallySegmentedTabs(
-                    tabs = listOf("支出", "收入"),
-                    selectedIndex = txType.coerceIn(0, 1),
-                    onSelect = { newType ->
+                    tabs = listOf("支出", "收入", "负债", "借出"),
+                    selectedIndex = tabIndex,
+                    onSelect = { newTab ->
+                        val newType = when (newTab) { 1 -> 1; 2 -> 3; 3 -> 4; else -> 0 }
                         if (newType != txType) {
                             if (editingTx != null && editingTx.hasReimbursement() && newType != 0) {
-                                errorText = "该账单已有报销记录，无法改为收入"
+                                errorText = "该账单已有报销记录，无法改为其他类型"
+                                return@TallySegmentedTabs
+                            }
+                            if (isAaLedgerSelected && newType != 0) {
+                                errorText = "AA 账本仅支持记录支出"
                                 return@TallySegmentedTabs
                             }
                             errorText = null
                             txType = newType
-                            val nextCats = if (newType == 1) incomeCategories else expenseCategories
-                            selectedCategory = nextCats.firstOrNull().orEmpty()
+                            selectedCategory = when (newType) {
+                                1 -> incomeCategories.firstOrNull().orEmpty()
+                                0 -> expenseCategories.firstOrNull().orEmpty()
+                                3 -> "借入"
+                                4 -> "借出"
+                                else -> ""
+                            }
                             selectedSubCategory = ""
                         }
                     },
@@ -267,11 +347,35 @@ fun RecordEditorSheet(
                         .padding(bottom = 12.dp),
                 ) {
                     Text(
-                        text = if (txType == 2) "转账记录（类型已锁定；如需调整账户余额请使用资产转账）" else "借贷记录（类型已锁定）",
+                        text = if (txType == 2) "转账记录（类型已锁定；如需调整账户余额请使用资产转账）" else "借贷记录（类型已锁定，可修改金额、对象与备注）",
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(12.dp),
                     )
+                }
+            }
+
+            if (txType == 3 || txType == 4) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextField(
+                            state = targetObjectState,
+                            label = if (txType == 3) "输入负债对象（必填）" else "输入借出对象（必填）",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "保存后会自动在资产账户中同步对应负债/借出对象余额。",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                 }
             }
 
@@ -425,16 +529,16 @@ fun RecordEditorSheet(
                         )
                     }
                 }
-                if (multiLedgerEnabled && ledgers.size > 1) {
+                if (multiLedgerEnabled && selectableLedgers.size > 1) {
                     HorizontalDivider()
                     FlowRow(
                         modifier = Modifier.padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ledgers.filter { !it.isArchived && it.isNormalMode() }.forEach { ledger ->
+                        selectableLedgers.forEach { ledger ->
                             TallyTagChip(
-                                text = ledger.name,
+                                text = ledger.name + if (ledger.isAaMode()) "（AA）" else "",
                                 selected = selectedLedgerId == ledger.id,
                                 leadingIcon = TallyIcons.Book,
                                 onClick = { selectedLedgerId = ledger.id },
@@ -487,6 +591,96 @@ fun RecordEditorSheet(
                 }
             }
 
+            // 照片备注
+            val photoBitmap = remember(photoPath) {
+                if (photoPath.isBlank()) {
+                    null
+                } else {
+                    runCatching {
+                        if (photoPath.startsWith("content://")) {
+                            context.contentResolver.openInputStream(Uri.parse(photoPath))?.use { BitmapFactory.decodeStream(it) }
+                        } else {
+                            BitmapFactory.decodeFile(photoPath)
+                        }
+                    }.getOrNull()
+                }
+            }
+            SmallTitle(text = "照片备注")
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (photoBitmap != null) {
+                        Image(
+                            bitmap = photoBitmap.asImageBitmap(),
+                            contentDescription = "照片备注",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { viewPhoto(context, photoPath, onMessage) },
+                        )
+                    } else if (photoPath.isNotBlank()) {
+                        Text(
+                            text = "已关联照片：$photoPath",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TallyTagChip(
+                            text = "拍照",
+                            selected = false,
+                            leadingIcon = TallyIcons.Add,
+                            onClick = {
+                                val dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                                if (dir != null) {
+                                    dir.mkdirs()
+                                    val file = java.io.File(
+                                        dir,
+                                        "JPEG_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())}_${System.currentTimeMillis() % 1000}.jpg",
+                                    )
+                                    pendingCameraFile = file
+                                    runCatching {
+                                        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                        cameraLauncher.launch(uri)
+                                    }.onFailure { onMessage("无法启动相机") }
+                                } else {
+                                    onMessage("无法创建照片目录")
+                                }
+                            },
+                        )
+                        TallyTagChip(
+                            text = if (photoPath.isBlank()) "从相册选择" else "更换照片",
+                            selected = false,
+                            onClick = { galleryLauncher.launch("image/*") },
+                        )
+                        if (photoPath.isNotBlank()) {
+                            TallyTagChip(
+                                text = "查看",
+                                selected = true,
+                                onClick = { viewPhoto(context, photoPath, onMessage) },
+                            )
+                            TallyTagChip(
+                                text = "移除",
+                                selected = false,
+                                onClick = {
+                                    photoPath = ""
+                                    onMessage("已移除照片")
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
             // 高级选项折叠
             Card(
                 modifier = Modifier
@@ -496,7 +690,7 @@ fun RecordEditorSheet(
             ) {
                 SwitchPreference(
                     title = "更多选项",
-                    summary = "不计预算、报销标记、按月摊销",
+                    summary = "不计预算、报销标记、按月摊销、同步大件",
                     checked = showMoreOptions,
                     onCheckedChange = { showMoreOptions = it },
                 )
@@ -547,6 +741,27 @@ fun RecordEditorSheet(
                                 }
                             }
                         }
+                        if (editingTx == null && (txType == 0 || txType == 1) && !isAaLedgerSelected) {
+                            HorizontalDivider()
+                            SwitchPreference(
+                                title = "同步加入「我的大件」",
+                                summary = "自动创建大件卡片，实时追踪日均持有成本",
+                                checked = syncToBigItem,
+                                onCheckedChange = { syncToBigItem = it },
+                            )
+                            if (syncToBigItem) {
+                                TextField(
+                                    state = bigItemNameState,
+                                    label = "大件名称（留空默认取备注或分类）",
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                        .padding(bottom = 12.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -575,10 +790,46 @@ fun RecordEditorSheet(
                         errorText = "金额不能低于已报销金额（${trimDouble(editingTx.reimbursedAmount)}）"
                         return@Button
                     }
-                    errorText = null
-                    submitting = true
+                    val targetObject = targetObjectState.text.toString().trim()
+                    if ((txType == 3 || txType == 4) && targetObject.isEmpty()) {
+                        errorText = if (txType == 3) "请输入负债对象" else "请输入借出对象"
+                        return@Button
+                    }
                     val millis = selectedDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     val remarkText = remarkState.text.toString().trim()
+                    if (isAaLedgerSelected) {
+                        val aaLedger = selectedLedgerEntity
+                        if (aaLedger != null) {
+                            errorText = null
+                            submitting = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        AaQuickRecordHelper.insertQuickAaExpenseSync(
+                                            context.applicationContext,
+                                            aaLedger.id,
+                                            amount,
+                                            selectedCategory.ifBlank { "餐饮" },
+                                            selectedSubCategory,
+                                            remarkText.ifBlank { selectedCategory.ifBlank { "餐饮" } },
+                                            remarkText,
+                                            millis,
+                                        )
+                                    }.getOrNull()
+                                }
+                                if (res != null) {
+                                    onMessage("已记入 AA 账本「${res.ledgerName}」并全员均摊")
+                                    onDismiss()
+                                } else {
+                                    submitting = false
+                                    errorText = "AA 记账失败，请检查账本成员或金额"
+                                }
+                            }
+                            return@Button
+                        }
+                    }
+                    errorText = null
+                    submitting = true
                     val noteTs = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(millis))
                     val noteText = if (editingTx != null && editingTx.type == 2) {
                         editingTx.note.orEmpty()
@@ -599,6 +850,8 @@ fun RecordEditorSheet(
                             when (txType) {
                                 1 -> "其他收入"
                                 2 -> "资产互转"
+                                3 -> "借入"
+                                4 -> "借出"
                                 else -> "其他"
                             }
                         },
@@ -613,6 +866,8 @@ fun RecordEditorSheet(
                     tx.ledgerId = selectedLedgerId
                     tx.tags = TagManager.encodeTags(mergedTags)
                     tx.amortizeMonths = if (txType == 0) amortizeMonths else 0
+                    tx.photoPath = photoPath
+                    tx.targetObject = if (txType == 3 || txType == 4) targetObject else ""
                     if (editingTx != null && editingTx.type == 2) {
                         // 转账记录（type=2）在账单编辑器中仅允许修改时间/备注，金额/账户/分类/账本保持原值
                         tx.amount = editingTx.amount
@@ -624,6 +879,9 @@ fun RecordEditorSheet(
                         tx.excludeFromBudget = editingTx.excludeFromBudget
                         tx.amortizeMonths = 0
                         tx.tags = editingTx.tags
+                    }
+                    if (editingTx != null && (editingTx.type == 3 || editingTx.type == 4)) {
+                        tx.targetObject = targetObject
                     }
                     tx.reimburseStatus = when {
                         txType != 0 -> Transaction.REIMBURSE_NONE
@@ -639,8 +897,7 @@ fun RecordEditorSheet(
                         tx.isSettled = editingTx.isSettled
                         tx.recurringRuleId = editingTx.recurringRuleId
                         tx.scheduledExecuteTime = editingTx.scheduledExecuteTime
-                        tx.photoPath = editingTx.photoPath
-                        tx.targetObject = editingTx.targetObject
+                        tx.photoPath = photoPath
                         if (editingTx.isSettled && editingTx.type != 2) {
                             viewModel.updateTransactionWithAssetSync(editingTx, tx)
                         } else {
@@ -648,7 +905,30 @@ fun RecordEditorSheet(
                         }
                         onMessage("已更新账单")
                     } else {
-                        viewModel.addTransactionWithAssetSync(tx)
+                        val optionalBigItem = if (syncToBigItem && (txType == 0 || txType == 1)) {
+                            val finalCategory = tx.category.ifBlank { if (txType == 1) "其他收入" else "其他" }
+                            val itemName = bigItemNameState.text.toString().trim()
+                                .ifEmpty { remarkText.trim() }
+                                .ifEmpty { selectedSubCategory.ifBlank { finalCategory } }
+                            BigItem(
+                                itemName,
+                                finalCategory,
+                                amount,
+                                millis,
+                                if (txType == 0) amortizeMonths else 0,
+                            ).apply {
+                                subCategory = selectedSubCategory
+                                note = remarkText.trim()
+                                photoPath = tx.photoPath.orEmpty()
+                            }
+                        } else {
+                            null
+                        }
+                        if (optionalBigItem != null) {
+                            viewModel.addTransactionWithAssetSyncAndBigItem(tx, optionalBigItem)
+                        } else {
+                            viewModel.addTransactionWithAssetSync(tx)
+                        }
                         onMessage("已保存账单")
                     }
                     onDismiss()
@@ -913,4 +1193,64 @@ internal fun trimDouble(value: Double): String {
     } else {
         String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
     }
+}
+
+private fun openPhotoSourceStream(context: Context, uri: Uri): java.io.InputStream? {
+    return if (uri.scheme == "file") {
+        uri.path?.let { path -> runCatching { java.io.File(path).inputStream() }.getOrNull() }
+    } else {
+        runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+    }
+}
+
+private fun copyUriToAppPhoto(context: Context, uri: Uri): String {
+    val dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+        ?: java.io.File(context.filesDir, "photos")
+    if (!dir.exists()) dir.mkdirs()
+    val out = java.io.File(dir, "tally_photo_${System.currentTimeMillis()}.jpg")
+    val input = openPhotoSourceStream(context, uri) ?: error("无法读取图片")
+    input.use { src ->
+        out.outputStream().use { dst -> src.copyTo(dst) }
+    }
+    return out.absolutePath
+}
+
+private fun backupPhotoIfEnabled(context: Context, uri: Uri) {
+    val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("enable_photo_backup", false)) return
+    val tree = prefs.getString("photo_backup_uri", "").orEmpty()
+    if (tree.isBlank()) return
+    val dir = runCatching { DocumentFile.fromTreeUri(context, Uri.parse(tree)) }.getOrNull() ?: return
+    if (!dir.canWrite()) return
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+    val dest = runCatching { dir.createFile("image/jpeg", "柏芸记账_${stamp}.jpg") }.getOrNull() ?: return
+    runCatching {
+        val input = openPhotoSourceStream(context, uri) ?: return
+        input.use { src ->
+            context.contentResolver.openOutputStream(dest.uri)?.use { dst -> src.copyTo(dst) }
+        }
+    }
+}
+
+private fun viewPhoto(context: Context, path: String, onMessage: (String) -> Unit) {
+    if (path.isBlank()) return
+    val uri: Uri? = if (path.startsWith("content://")) {
+        Uri.parse(path)
+    } else {
+        val file = java.io.File(path)
+        if (!file.exists()) null else runCatching {
+            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        }.getOrNull()
+    }
+    if (uri == null) {
+        onMessage("照片不存在或无法打开")
+        return
+    }
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "image/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    }.onFailure { onMessage("无法打开图片") }
 }

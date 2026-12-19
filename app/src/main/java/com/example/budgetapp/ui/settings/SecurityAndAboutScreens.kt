@@ -69,6 +69,7 @@ import com.example.budgetapp.ui.components.TallyTopAppBar
 import com.example.budgetapp.ui.components.combineScrollPadding
 import com.example.budgetapp.ui.components.isMiuixWideWindow
 import com.example.budgetapp.ui.icons.TallyIcons
+import com.example.budgetapp.ui.navigation.TallyRoute
 import com.example.budgetapp.ui.theme.LocalBlurActive
 import com.example.budgetapp.ui.theme.LocalGlassActive
 import com.example.budgetapp.ui.theme.LocalPageBackdrop
@@ -113,6 +114,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 fun SecuritySettingsScreen(
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    onOpenCurrency: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -123,6 +125,7 @@ fun SecuritySettingsScreen(
 
     val prefs = remember { context.getSharedPreferences(ThemeConfig.PREFS_NAME, Context.MODE_PRIVATE) }
     var hasPassword by remember { mutableStateOf(com.example.budgetapp.util.AppPassword.isEnabled(context)) }
+    var biometricEnabled by remember { mutableStateOf(ThemeConfig.isBiometricEnabled(context)) }
     var singleLineRemark by remember { mutableStateOf(ThemeConfig.isSingleLineRemarkEnabled(context)) }
     var hideOvertime by remember { mutableStateOf(ThemeConfig.isHideOvertimeEnabled(context)) }
 
@@ -270,6 +273,17 @@ fun SecuritySettingsScreen(
                         },
                     )
                     if (hasPassword) {
+                        SwitchPreference(
+                            title = "启用生物识别解锁",
+                            summary = if (hasPassword) "解锁时优先使用指纹/面容验证" else "设置应用锁密码后可开启",
+                            checked = biometricEnabled,
+                            enabled = hasPassword,
+                            onCheckedChange = {
+                                biometricEnabled = it
+                                ThemeConfig.setBiometricEnabled(context, it)
+                                notify(if (it) "已开启生物识别解锁" else "已关闭生物识别解锁，仅使用密码")
+                            },
+                        )
                         ArrowPreference(
                             title = "关闭并清除密码",
                             modifier = Modifier.preferenceFlashTarget("关闭并清除密码"),
@@ -310,6 +324,11 @@ fun SecuritySettingsScreen(
                         .preferenceFlashTarget("支持的币种"),
                     cornerRadius = AppCardRadius,
                 ) {
+                    ArrowPreference(
+                        title = "货币单位设置",
+                        summary = "选择默认货币、启用多币种与单币种模式",
+                        onClick = onOpenCurrency,
+                    )
                     FlowRow(
                         modifier = Modifier.padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -332,6 +351,7 @@ fun SecuritySettingsScreen(
 fun AboutScreen(
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    onNavigate: (TallyRoute) -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
@@ -618,6 +638,37 @@ fun AboutScreen(
                                         )
                                     },
                                     onClick = { uriHandler.openUri("https://github.com/kelsuita/Tally") },
+                                )
+                            }
+
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = GlassCardDefaults.colors(color = glassFill),
+                            ) {
+                                ArrowPreference(
+                                    title = "用户须知",
+                                    summary = "功能说明、自动记账原理与权限清单",
+                                    onClick = { onNavigate(TallyRoute.UserNotice) },
+                                )
+                                ArrowPreference(
+                                    title = "隐私政策",
+                                    summary = "本地数据、AI 与云同步的隐私说明",
+                                    onClick = { onNavigate(TallyRoute.PrivacyPolicy) },
+                                )
+                                ArrowPreference(
+                                    title = "AI 记账配置指南",
+                                    summary = "模型接口配置步骤与常见问题",
+                                    onClick = { onNavigate(TallyRoute.AiGuide) },
+                                )
+                                ArrowPreference(
+                                    title = "新手引导",
+                                    summary = "重新查看欢迎页与基础偏好设置",
+                                    onClick = { onNavigate(TallyRoute.Onboarding) },
+                                )
+                                ArrowPreference(
+                                    title = "赞赏支持",
+                                    summary = "支持项目持续更新",
+                                    onClick = { onNavigate(TallyRoute.Donate) },
                                 )
                             }
 
